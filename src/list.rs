@@ -1057,6 +1057,12 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let m = &self.mails[i];
+        // The colour rules' tint: the whole row in a theme made for it, in place of a stripe.
+        let plain = t.surface;
+        let tinted = self.tinted_row(t, m);
+        let tint = tinted.as_ref().map(|(tint, _)| *tint);
+        let t = tinted.as_ref().map_or(t, |(_, tinted)| tinted);
+        let striped = striped && tint.is_none();
         // Its note under its lines, as its slot has it (`list_slots`).
         let noted = !self.look.hide_row_notes && self.note_of(m).is_some();
         // Snoozed here: a clock (a bell for a reminder) and the day it comes back.
@@ -1081,7 +1087,16 @@ impl Nimbra {
             && !kept_here
             && (!self.settings.row_buttons.is_empty() || self.in_screener());
         let scheduled_at = self.scheduled_draft_at(m);
-        let hover = if self.look.separation == Separation::Stripes {
+        // What lights a row takes its background's place: on a tint, with the tint under it.
+        let wash = |wash: Hsla| match tint {
+            Some(_) => crate::theme::over(wash, t.surface),
+            None => wash,
+        };
+        let lit_ground = wash(t.selected);
+        let tints_on = self.color_rules_on();
+        let hover = if tint.is_some() {
+            wash(t.hover)
+        } else if self.look.separation == Separation::Stripes {
             t.hover_striped()
         } else {
             t.hover
@@ -1390,6 +1405,7 @@ impl Nimbra {
                     saving,
                     draft: draft.is_some(),
                     attached,
+                    tint,
                 },
                 &shown,
             );
@@ -1424,7 +1440,10 @@ impl Nimbra {
                     .when(set.active, |d| d.aria_active_descendant())
             })
             .group("row")
-            .press(t)
+            .press(&Theme {
+                selected: lit_ground,
+                ..*t
+            })
             .relative()
             .flex()
             .flex_none()
@@ -1447,18 +1466,24 @@ impl Nimbra {
                     .opacity(crate::theme::DISABLED)
                     .tooltip(crate::ui::tip(t.dark, t!("list-saving-to-drafts"), ""))
             })
+            .when(tint.is_some(), |d| d.bg(t.surface))
             .when(striped && !selected && !picked, |d| d.bg(t.stripe()))
-            .when(selected || picked, |d| d.bg(t.selected))
+            .when(selected || picked, |d| d.bg(lit_ground))
             // Drawn over the row rather than as its border, which would take up space and
-            // make the row (and those below it) jump.
-            .when(picked, |d| {
+            // make the row (and those below it) jump. The open row has it too where rows may be
+            // tinted, so its wash alone does not pass for a tint.
+            .when(picked || (selected && tints_on), |d| {
                 d.child(
                     div()
                         .absolute()
                         .inset_0()
                         .rounded(dp(ROW_RADIUS))
                         .border_1()
-                        .border_color(t.violet.opacity(0.5)),
+                        .border_color(if tints_on {
+                            t.row_edge()
+                        } else {
+                            t.violet.opacity(0.5)
+                        }),
                 )
             })
             .when(!selected && !picked, |d| d.hover(move |s| s.bg(hover)))
@@ -1864,7 +1889,13 @@ impl Nimbra {
                                 .flex()
                                 .min_w(dp(0.))
                                 .pl(dp(indent))
-                                .child(self.row_note(t, i, line.saturating_sub(3), cx)),
+                                .child(self.row_note(
+                                    t,
+                                    tint.map(|_| plain),
+                                    i,
+                                    line.saturating_sub(3),
+                                    cx,
+                                )),
                         )
                     }),
             )
@@ -2437,6 +2468,8 @@ impl Nimbra {
                                 let row = self
                                     .row(t, i, striped, start, picked.as_ref(), spoken, cx)
                                     .when(edged && i == target, |row| {
+                                        let tinted = self.tinted_row(t, &self.mails[i]);
+                                        let t = tinted.as_ref().map_or(t, |(_, tinted)| tinted);
                                         row.child(crate::ui::focus_edge(t, ROW_RADIUS))
                                     });
                                 self.swipe_row(t, i, row, window, cx)
@@ -4553,6 +4586,8 @@ struct RowState {
     /// One of its messages was never sent (`holds_draft`).
     draft: bool,
     attached: Attached,
+    /// The tint it is drawn in.
+    tint: Option<crate::color_rules::Tint>,
 }
 
 /// The id of a row button's element (each row's own with its index).
@@ -4595,7 +4630,7 @@ impl Nimbra {
 
     /// Row `m` in words, as a screen reader says it: how it stands (unread, starred,
     /// snoozed…), who, what, when, how many messages, what is attached, the labels it
-    /// `shows`, and how it starts. Mail content goes in as placeables, never as a key.
+    /// `shows`, how it starts, and its tint. Mail content goes in as placeables, never as a key.
     fn row_words(&self, m: &Mail, state: RowState, shows: &[SharedString]) -> SharedString {
         let mut parts: Vec<String> = Vec::new();
         if state.saving {
@@ -4684,6 +4719,10 @@ impl Nimbra {
         let preview = preview.trim();
         if !preview.is_empty() {
             parts.push(preview.to_string());
+        }
+        if let Some(tint) = state.tint {
+            let color = super::row_tints::tint_name(tint).to_string();
+            parts.push(t!("color-rules-row-a11y", color = color).to_string());
         }
         crate::a11y::spoken_join(&parts).into()
     }

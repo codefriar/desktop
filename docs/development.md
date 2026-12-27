@@ -84,6 +84,8 @@ modules, brought in by name in `src/main.rs`. Changes to how mail is fetched, ke
 - `src/sidebar.rs`, `src/list.rs`, `src/reading.rs`, `src/snooze_menu.rs`, `src/palette.rs`: the sidebar, the thread list (with Inbox Zero), the reading pane, the Snooze menu and the command palette
 - `src/snooze_parse.rs`: the times typed in the Snooze menu's field (`7d`, `16:30`, `mon 4pm`), read into a moment
 - `src/list_look.rs`, `src/when.rs`: the list's layout from Settings › Appearance (Reading pane, Density, Between messages, Preview on two lines, Make unread mail stand out and Account colors, kept in `list.json`), and the date groups and row times
+- `src/color_rules.rs`, `src/color_rules_kept.rs`, `src/row_tints.rs`: the color rules and what they match, the saved copy every window reads, and the tint each row of the list has by them
+- `src/color_rule_sheet.rs`, `src/color_rule_form.rs`, `src/settings_color_rules.rs`: the sheet behind Color mail like this…, its full form, and the rules in Settings › Appearance
 - `src/integration.rs`, `src/system_events.rs`, `src/notify.rs`, `src/system.rs`: what macOS tells the app (links, notification answers, wake, network, appearance, display options) and what the app does with it; notifications, the Dock badge and opening at login
 - `src/widgets.rs`, `src/widget_content.rs`, `macos/Widgets/`: the Mac's desktop widgets (see [Desktop widgets](#desktop-widgets))
 - `src/settings_window.rs`, `src/message_window.rs`, `src/add_account.rs`: the Settings window, a conversation in a window of its own, and the sheet that adds an IMAP account

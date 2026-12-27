@@ -2932,6 +2932,7 @@ pub(super) fn snooze_time(until_ms: i64) -> SharedString {
 
 /// A snoozed thread's chip: a clock (a bell for a reminder) and when it comes back, in amber.
 pub(super) fn snooze_chip(t: &Theme, name: &'static str, when: SharedString) -> Div {
+    let (fill, words) = t.snooze();
     div()
         .flex()
         .flex_none()
@@ -2940,9 +2941,9 @@ pub(super) fn snooze_chip(t: &Theme, name: &'static str, when: SharedString) -> 
         .px(dp(6.))
         .h(dp(18.))
         .rounded(dp(5.))
-        .bg(t.amber.opacity(0.14))
-        .child(icon(name, 11., t.amber))
-        .child(mono(when, t.amber))
+        .bg(fill)
+        .child(icon(name, 11., words))
+        .child(mono(when, words))
 }
 
 /// The snooze of the thread with this id in `account`, if one is kept here: its chip's icon

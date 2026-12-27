@@ -25,14 +25,15 @@ use crate::app::keyboard_menus::{
 };
 use crate::app::{
     AddLabel, AddNote, AiCompose, AiSummarize, AiTranslateMessage, AiTranslateTo, AttachFiles,
-    Back, Compose, Confirm, CopySenderAddress, FindFromSender, FindSameSubject, FindWithSender,
-    First, FocusSearch, FocusSidebar, Forward, ForwardMessage, GoAllMail, GoDrafts, GoInbox,
-    GoScheduled, GoSent, GoSnoozed, GoStarred, HideApp, HideWindow, Last, MarkDone, MarkUnread,
-    Minimize, MoveTo, Next, NextSpace, OpenInWindow, OpenSettings, OpenSnooze, PageDown, PageUp,
-    PickDown, PickThread, PickUp, Prev, PrevSpace, Print, PrintMessage, Reload, Reply, ReplyAll,
-    ReportSpam, SaveDraft, SearchAnywhere, SelectAllThreads, SendLaterMenu, SendMail,
-    SendScheduledNow, ToggleCcBcc, ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette,
-    ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme, Trash, Undo,
+    Back, ColorMail, Compose, Confirm, CopySenderAddress, FindFromSender, FindSameSubject,
+    FindWithSender, First, FocusSearch, FocusSidebar, Forward, ForwardMessage, GoAllMail, GoDrafts,
+    GoInbox, GoScheduled, GoSent, GoSnoozed, GoStarred, HideApp, HideWindow, Last, MarkDone,
+    MarkUnread, Minimize, MoveTo, Next, NextSpace, OpenInWindow, OpenSettings, OpenSnooze,
+    PageDown, PageUp, PickDown, PickThread, PickUp, Prev, PrevSpace, Print, PrintMessage, Reload,
+    Reply, ReplyAll, ReportSpam, SaveDraft, SearchAnywhere, SelectAllThreads, SendLaterMenu,
+    SendMail, SendScheduledNow, ToggleCcBcc, ToggleFullCompose, ToggleList, ToggleOriginal,
+    TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme,
+    Trash, Undo,
 };
 
 /// The operating system key bindings are read and written for: GPUI spells the platform
@@ -246,6 +247,7 @@ pub static TABLE: &[Shortcut] = {
             M,
             boxed::<CopySenderAddress>,
         ),
+        s("color-mail", Organising, &[], M, boxed::<ColorMail>),
         s(
             "reader-images",
             Reading,

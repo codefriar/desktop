@@ -2438,6 +2438,7 @@ impl Nimbra {
         self.forget_checked();
         self.cache.clear();
         self.mails.clear();
+        self.row_tints.borrow_mut().forget();
         self.done.clear();
         self.undo_away.clear();
         self.forget_undo();

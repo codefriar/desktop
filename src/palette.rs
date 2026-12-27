@@ -94,6 +94,7 @@ const COMMANDS: &[(&str, &str, bool)] = &[
     ("find-with", "users", true),
     ("find-subject", "file-text", true),
     ("copy-sender", "copy", true),
+    ("color-mail", "palette", true),
     ("reader-images", "image", true),
     // The menu a right-click on the open conversation's row opens, at the row.
     ("context-menu", "list", true),
@@ -390,6 +391,12 @@ impl Nimbra {
                     "find-with" => super::finder::Related::With,
                     "find-subject" => super::finder::Related::Subject,
                     "copy-sender" => return self.sender_address_at(self.selected).is_some(),
+                    // For one conversation, not several picked.
+                    "color-mail" => {
+                        return self
+                            .one_target()
+                            .is_some_and(|row| self.can_color_mail(row));
+                    }
                     _ => return true,
                 };
                 self.related_query_at(self.selected, related).is_some()

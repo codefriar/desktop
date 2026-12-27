@@ -89,7 +89,7 @@ fn stacked(front: AnyElement, back: AnyElement, size: f32, ring: Hsla) -> AnyEle
 
 impl Nimbra {
     /// Whether the open mailbox's rows name their recipients: Sent and Drafts.
-    fn lists_recipients(&self) -> bool {
+    pub(super) fn lists_recipients(&self) -> bool {
         matches!(self.mailbox.base(), View::Sent | View::Drafts)
     }
 

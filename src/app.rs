@@ -193,6 +193,13 @@ mod note_card;
 #[path = "scam_card.rs"]
 mod scam_card;
 
+// The tints colour rules give the list's rows, and the sheet a rule is made in.
+#[path = "color_rule_sheet.rs"]
+mod color_rule_sheet;
+pub(crate) use color_rule_sheet::rule_sheet_bindings;
+#[path = "row_tints.rs"]
+mod row_tints;
+
 // Spaces: groups of accounts, and switching between them (`spaces.rs`).
 #[path = "space_menu.rs"]
 mod space_menu;
@@ -224,6 +231,9 @@ mod bulk_tests;
 #[cfg(test)]
 #[path = "certificates_tests.rs"]
 mod certificates_tests;
+#[cfg(test)]
+#[path = "color_rules_tests.rs"]
+mod color_rules_tests;
 #[cfg(test)]
 #[path = "conversation_draft_tests.rs"]
 mod conversation_draft_tests;
@@ -377,6 +387,8 @@ actions!(
         FindSameSubject,
         /// Copies the address of the thread's sender (`finder::related_person`).
         CopySenderAddress,
+        /// A colour rule for mail like the thread (`color_rule_sheet.rs`).
+        ColorMail,
         Compose,
         Reply,
         ReplyAll,
@@ -1151,6 +1163,8 @@ pub struct Nimbra {
     settings_space: Option<String>,
     /// New Space or Edit Space, open over the window (`space_sheet.rs`).
     space_sheet: Option<space_sheet::SpaceSheet>,
+    /// A colour rule being made or edited (`color_rule_sheet.rs`).
+    rule_sheet: Option<color_rule_sheet::RuleSheet>,
     /// A Space's right-click menu, open over the window (`space_menu.rs`).
     space_menu: Option<space_menu::SpaceMenu>,
     /// Home's right-click menu, in the switcher before there are Spaces (`space_menu.rs`).
@@ -1698,6 +1712,8 @@ pub struct Nimbra {
     folding: HashMap<&'static str, (std::time::Instant, usize)>,
     /// The label rows the sidebar last drew, and those that came in since (`see_labels`).
     labels_seen: std::cell::RefCell<sidebar::LabelsSeen>,
+    /// The tints the colour rules give the list's rows, remembered between frames.
+    row_tints: std::cell::RefCell<row_tints::RowTints>,
     /// The same for labels folding the labels under them away and back, by fold key
     /// (`keyboard::TreeLabel::fold_key`).
     label_folding: HashMap<String, (std::time::Instant, usize)>,
@@ -2725,6 +2741,7 @@ impl Nimbra {
             last_frame: None,
             folding: HashMap::new(),
             labels_seen: Default::default(),
+            row_tints: Default::default(),
             label_folding: HashMap::new(),
             filter_gen: 0,
             filter_switched: None,
@@ -2839,6 +2856,7 @@ impl Nimbra {
             space_rows_stale: false,
             settings_space: None,
             space_sheet: None,
+            rule_sheet: None,
             space_menu: None,
             home_menu: None,
             space_pager: Default::default(),
@@ -3624,6 +3642,8 @@ impl Nimbra {
         }
         this.watch_news(cx);
         cx.background_spawn(async { crate::notes::load() }).detach();
+        cx.background_spawn(async { crate::color_rules_kept::load() })
+            .detach();
         // Already signed in on a previous run: go straight to the inbox. The keychain is
         // read off the main thread because macOS may show a permission prompt for it, and
         // the window should not freeze (or fail to appear) while that is open.
@@ -3723,6 +3743,7 @@ impl Nimbra {
             || self.confirm.is_some()
             || self.new_label.is_some()
             || self.space_sheet_here()
+            || self.rule_sheet_here()
             || self.news.is_some()
             || self.raw_source_over_main()
     }
@@ -6720,6 +6741,14 @@ impl Nimbra {
                     this.copy_sender_address(this.selected, cx)
                 }
             }))
+            .on_action(cx.listener(|this, _: &ColorMail, _, cx| {
+                if !this.palette
+                    && this.aim(cx)
+                    && let Some(row) = this.one_target()
+                {
+                    this.color_mail(row, None, cx)
+                }
+            }))
             .on_action(cx.listener(|this, _: &AiSummarize, window, cx| {
                 this.ai_message = None;
                 this.ai_summarize(Some(window.window_handle()), cx)
@@ -6870,6 +6899,8 @@ impl Nimbra {
                     this.close_news(cx);
                 } else if this.account_sheet_over_main() {
                     this.close_account_sheet(cx);
+                } else if this.rule_sheet_here() {
+                    this.close_rule_sheet(cx);
                 } else if this.dismiss_notice(cx) {
                     // The notice at the bottom, before the panes (`menus::notices`).
                 } else if this.reader_stops.has_focus(window) {
@@ -7208,6 +7239,9 @@ impl Nimbra {
             })
             .when(self.space_sheet_here(), |d| {
                 d.child(self.space_sheet_view(&t, cx))
+            })
+            .when(self.rule_sheet_here(), |d| {
+                d.child(self.rule_sheet_view(&t, cx))
             })
             .when(self.space_menu.is_some(), |d| {
                 d.child(self.space_menu_view(&t, viewport, cx))
