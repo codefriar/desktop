@@ -1274,8 +1274,8 @@ impl Theme {
         }
     }
 
-    /// The edge of an open or picked row while rows may be tinted: faint, or solid with
-    /// increased contrast.
+    /// The edge of an open or picked row while rows may be tinted: solid, as its wash alone
+    /// is close to some tints.
     pub fn row_edge(&self) -> Hsla {
         match self.on_tint {
             Some(on) => on.edge,
@@ -1283,13 +1283,9 @@ impl Theme {
         }
     }
 
-    /// `row_edge` in a list whose plain rows are on `beside`. With increased contrast it is
-    /// `violet` where that shows against both the lit row and `beside`, else the text's
-    /// colour.
+    /// `row_edge` in a list whose plain rows are on `beside`: `violet` where that shows
+    /// against both the lit row and `beside`, else the text's colour.
     fn edge_beside(&self, beside: Hsla) -> Hsla {
-        if !self.heightened {
-            return self.violet.opacity(0.5);
-        }
         let shows = [over(self.selected, self.surface), beside]
             .iter()
             .all(|ground| contrast(self.violet, *ground) >= NON_TEXT_CONTRAST);

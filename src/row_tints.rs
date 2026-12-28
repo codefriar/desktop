@@ -79,8 +79,15 @@ impl Nimbra {
                 .is_none()
     }
 
-    /// The tint the colour rules give a row.
+    /// The tint a row has: the colour rules', but none on mail warned about as a scam, which
+    /// a colour could pass off as someone known.
     pub(super) fn row_tint(&self, mail: &Mail) -> Option<Tint> {
+        // Not remembered with the tint: the warning also turns on what is known of senders.
+        self.rules_tint(mail).filter(|_| !self.scam_warned(mail))
+    }
+
+    /// The tint the colour rules give a row.
+    fn rules_tint(&self, mail: &Mail) -> Option<Tint> {
         let mut tints = self.row_tints.borrow_mut();
         let tints = &mut *tints;
         tints.ready()?;
@@ -196,5 +203,5 @@ fn today() -> NaiveDate {
     if let Some(day) = DAY.get() {
         return day;
     }
-    nimbra_core::query::today()
+    crate::when::now_local().date_naive()
 }

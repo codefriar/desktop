@@ -534,10 +534,10 @@ fn a_plain_rows_snooze_times_are_as_they_were() {
     }
 }
 
-/// With increased contrast the edge of an open or picked row shows against the row and
-/// against the plain list beside it; without, it is the faint one it always was.
+/// The edge of an open or picked row shows against the row and against the plain list beside
+/// it, in every theme.
 #[test]
-fn the_open_rows_edge_shows_with_increased_contrast() {
+fn the_open_rows_edge_shows() {
     let mut failures = Vec::new();
     let mut in_text = Vec::new();
     let mut least = (f32::MAX, String::new());
@@ -545,10 +545,6 @@ fn the_open_rows_edge_shows_with_increased_contrast() {
         let tinted = Tint::ALL.map(|tint| (format!("{name} {tint:?}"), base.tinted(tint).unwrap()));
         for (who, t) in [(format!("{name} plain"), base)].into_iter().chain(tinted) {
             let edge = t.row_edge();
-            if !base.heightened {
-                assert_eq!(edge, t.violet.opacity(0.5), "{who}");
-                continue;
-            }
             assert_eq!(edge.a, 1., "{who}");
             if edge != t.violet {
                 assert_eq!(edge, t.text, "{who}");

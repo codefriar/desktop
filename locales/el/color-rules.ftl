@@ -56,7 +56,7 @@ color-rules-all = Να ισχύουν όλα αυτά
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = Συνθήκη { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# five below it, the second "is" or "is not" and so on.
+# six below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = Τι ελέγχεται
 color-rules-match-a11y = Πώς πρέπει να ταιριάζει
 # What a condition looks at. The domain is what is after the @ in the sender's address.
@@ -65,6 +65,8 @@ color-rules-field-sender = Αποστολέας
 color-rules-field-subject = Θέμα
 color-rules-field-label = Ετικέτα
 color-rules-field-attachment = Συνημμένο
+# Whether the mail is unread or read.
+color-rules-field-status = Κατάσταση
 # How a condition matches. The first two come between "Sender domain", "Sender" or "Label"
 # and what was typed or chosen: "Sender domain is example.com".
 color-rules-is = είναι
@@ -75,6 +77,9 @@ color-rules-contains-not = δεν περιέχει
 # After "Attachment": the mail has one, or has none.
 color-rules-has = υπάρχει
 color-rules-has-none = δεν υπάρχει
+# After "Status": the mail is unread, or is read.
+color-rules-unread = μη αναγνωσμένο
+color-rules-read = αναγνωσμένο
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = onoma@example.com
@@ -129,13 +134,13 @@ color-rules-delete-confirm = Διαγραφή κανόνα
 # { $domain } is what is after the @ in the sender's address.
 color-rules-words-domain =
     { $place ->
-        [first] Ο τομέας αποστολέα είναι { $domain }
-       *[later] ο τομέας αποστολέα είναι { $domain }
+        [first] Ο τομέας του αποστολέα είναι { $domain }
+       *[later] ο τομέας του αποστολέα είναι { $domain }
     }
 color-rules-words-domain-not =
     { $place ->
-        [first] Ο τομέας αποστολέα δεν είναι { $domain }
-       *[later] ο τομέας αποστολέα δεν είναι { $domain }
+        [first] Ο τομέας του αποστολέα δεν είναι { $domain }
+       *[later] ο τομέας του αποστολέα δεν είναι { $domain }
     }
 # { $address } is an email address.
 color-rules-words-sender =
@@ -180,6 +185,17 @@ color-rules-words-attachment-not =
     { $place ->
         [first] Δεν έχει συνημμένο
        *[later] δεν έχει συνημμένο
+    }
+# The mail is unread, or is read.
+color-rules-words-unread =
+    { $place ->
+        [first] Είναι μη αναγνωσμένο
+       *[later] είναι μη αναγνωσμένο
+    }
+color-rules-words-read =
+    { $place ->
+        [first] Είναι αναγνωσμένο
+       *[later] είναι αναγνωσμένο
     }
 # Several conditions, which mail has to meet all of: { $rest } is all but the last, joined by
 # the separator below ("a, b and c").

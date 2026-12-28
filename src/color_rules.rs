@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use nimbra_core::query::{self, DateWords, Group, Place, Query, Term, What};
+use nimbra_core::query::{self, DateWords, Flag, Group, Place, Query, Term, What};
 
 use crate::data::{Header, Row};
 use crate::mail::{Authenticity, Bin, Person, ascii_domain};
@@ -84,6 +84,8 @@ pub enum Condition {
         #[serde(rename = "is")]
         has: bool,
     },
+    /// Unread, or (false) read.
+    Unread { is: bool },
 }
 
 /// When a rule applies: all its conditions hold, or a search finds the conversation.
@@ -137,13 +139,20 @@ impl<'de> Deserialize<'de> for ColorRules {
         }
         let wire = Wire::deserialize(deserializer)?;
         let some = !wire.rules.is_empty();
-        let rules: Vec<Rule> = wire
+        let mut rules: Vec<Rule> = wire
             .rules
             .into_iter()
             .filter_map(|rule| serde_json::from_value(rule).ok())
             .collect();
         if some && rules.is_empty() {
             return Err(serde::de::Error::custom("no rule that reads"));
+        }
+        // A rule is changed and deleted by its id: in a file written by hand two may share one.
+        let mut ids = std::collections::HashSet::new();
+        for rule in &mut rules {
+            if rule.id.is_empty() || !ids.insert(rule.id.clone()) {
+                rule.id = new_id();
+            }
         }
         Ok(ColorRules { rules })
     }
@@ -177,7 +186,7 @@ impl Condition {
                 kept(&text).map(|text| Condition::Subject { has, text })
             }
             Condition::Label { is, name } => kept(&name).map(|name| Condition::Label { is, name }),
-            attachment @ Condition::Attachment { .. } => Some(attachment),
+            whole @ (Condition::Attachment { .. } | Condition::Unread { .. }) => Some(whole),
         }
     }
 
@@ -361,6 +370,7 @@ fn holds(condition: &Condition, row: &Row, sender: Option<&Person>, about: &Abou
             }?;
             Some(polarity(*has, found))
         }
+        Condition::Unread { is } => Some(polarity(*is, row.unread)),
     }
 }
 
@@ -537,9 +547,35 @@ pub fn as_search(conditions: &[Condition]) -> String {
                 format!("{not}in:\"{}\"", name.replace('"', ""))
             }
             Condition::Attachment { has } => one(!has, What::Attachment),
+            Condition::Unread { is: true } => one(false, What::Is(Flag::Unread)),
+            Condition::Unread { is: false } => one(false, What::Is(Flag::Read)),
         })
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// Whether a term is about who wrote the mail.
+fn names_sender(what: &What) -> bool {
+    matches!(what, What::From(_) | What::With(_))
+}
+
+/// Whether a term is about the account's own addresses (`from:me`).
+fn names_me(what: &What) -> bool {
+    matches!(what, What::From(v) | What::To(v) | What::Cc(v) | What::Bcc(v)
+        if v.eq_ignore_ascii_case("me"))
+}
+
+/// `query` without the terms that are `unknown`, which match nothing, "not" ones too: the
+/// others beside them (`from:dana OR is:unread`) still can. `None` when a group has no other,
+/// so the whole search matches nothing.
+fn without(query: &Query, unknown: impl Fn(&What) -> bool) -> Option<Query> {
+    let groups = query.groups.iter().map(|Group(any)| {
+        let known = any.iter().filter(|term| !unknown(&term.what)).cloned();
+        Some(Group(known.collect())).filter(|Group(known)| !known.is_empty())
+    });
+    Some(Query {
+        groups: groups.collect::<Option<_>>()?,
+    })
 }
 
 /// A rule's way of matching, read once.
@@ -585,13 +621,10 @@ impl Test {
                 let (query, _) = read_search(text, words)?;
                 let has = |f: fn(&What) -> bool| query.terms().any(|t| f(&t.what));
                 Some(Test::Search {
-                    needs_sender: has(|w| matches!(w, What::From(_) | What::With(_))),
+                    needs_sender: has(names_sender),
                     needs_text: has(|w| matches!(w, What::Text(_))),
                     needs_headers: has(|w| matches!(w, What::To(_) | What::Cc(_) | What::With(_))),
-                    has_me: has(|w| {
-                        matches!(w, What::From(v) | What::To(v) | What::Cc(v) | What::Bcc(v)
-                            if v.eq_ignore_ascii_case("me"))
-                    }),
+                    has_me: has(names_me),
                     query,
                 })
             }
@@ -628,9 +661,20 @@ impl Test {
                 needs_headers,
                 has_me,
             } => {
-                if *needs_sender && sender.is_none() || *has_me && about.own.is_empty() {
-                    return false;
-                }
+                let no_sender = *needs_sender && sender.is_none();
+                let no_me = *has_me && about.own.is_empty();
+                let known;
+                let query = if no_sender || no_me {
+                    let unknown =
+                        |what: &What| no_sender && names_sender(what) || no_me && names_me(what);
+                    let Some(rest) = without(query, unknown) else {
+                        return false;
+                    };
+                    known = rest;
+                    &known
+                } else {
+                    query
+                };
                 let query = if *has_me {
                     let own: Vec<&str> = about.own.iter().map(String::as_str).collect();
                     &query.with_me(&own)
@@ -655,15 +699,15 @@ impl Test {
                     ..Row::default()
                 };
                 if let Some((person, _)) = sender {
+                    // The sender writes the name too: an address in it is not to pass for theirs.
+                    let mut person = person.clone();
+                    if person.name.contains('@') {
+                        person.name.clear();
+                    }
                     seen.sender = person.name.clone();
                     seen.sender_address = person.address.clone();
-                    seen.header = header.map_or_else(
-                        || Header {
-                            from: person.clone(),
-                            ..Header::default()
-                        },
-                        |h| h.clone(),
-                    );
+                    seen.header = header.cloned().unwrap_or_default();
+                    seen.header.from = person;
                 }
                 let text = if *needs_text {
                     query::haystack(&seen)
@@ -711,10 +755,23 @@ impl Ready {
             .map(|(tint, _)| *tint)
     }
 
-    /// Whether one match, not yet saved, takes the row (the editor's preview).
-    pub fn would_match(when: &When, words: &DateWords, row: &Row, about: &About) -> bool {
-        Test::new(when, words)
-            .is_some_and(|test| test.matches(row, &newest_sender(row, about), about))
+    /// One match, not yet saved, read once to look for the rows it takes (`takes`: the
+    /// editor's preview).
+    pub fn one(when: &When, words: &DateWords) -> Ready {
+        let test = Test::new(when, words).map(|test| (Tint::Red, test));
+        Ready {
+            rules: test.into_iter().collect(),
+        }
+    }
+
+    /// Whether any of its rules surely matches the row.
+    pub fn takes(&self, row: &Row, about: &About) -> bool {
+        self.tint(row, about).is_some()
+    }
+
+    #[cfg(test)]
+    fn would_match(when: &When, words: &DateWords, row: &Row, about: &About) -> bool {
+        Ready::one(when, words).takes(row, about)
     }
 }
 
@@ -771,6 +828,7 @@ mod tests {
             Condition::Subject { text, .. } => Condition::Subject { has: false, text },
             Condition::Label { name, .. } => Condition::Label { is: false, name },
             Condition::Attachment { .. } => Condition::Attachment { has: false },
+            Condition::Unread { .. } => Condition::Unread { is: false },
         }
     }
 
@@ -1469,9 +1527,67 @@ mod tests {
         ] {
             assert!(!matches(search, &r, &about), "{search}");
         }
+        // What else would do still does.
+        r.unread = true;
+        assert!(matches("from:x OR is:unread", &r, &about));
+        assert!(matches("-from:x OR is:unread", &r, &about));
+        assert!(!matches("from:x is:unread", &r, &about));
+        assert!(!matches("from:x OR is:read", &r, &about));
         // No sender at all is the same.
         let r = row(&[], "");
         assert!(!matches("-from:x", &r, &about));
+    }
+
+    #[test]
+    fn an_address_in_the_name_is_not_the_senders() {
+        let own = own(&[]);
+        let about = about(&own, &none);
+        let mut r = row(&["x@evil.example"], "");
+        r.sender_address = "x@evil.example".into();
+        r.cast.senders[0].name = "billing@bank.example".into();
+        assert!(!matches("from:billing@bank.example", &r, &about));
+        assert!(matches("from:x@evil.example", &r, &about));
+        // Any other name is found, as in a search.
+        r.cast.senders[0].name = "Dana Reed".into();
+        assert!(matches("from:dana", &r, &about));
+    }
+
+    #[test]
+    fn read_and_unread_are_told_apart() {
+        let own = own(&[]);
+        let about = about(&own, &none);
+        let unread = |is| all(Condition::Unread { is });
+        for is_unread in [true, false] {
+            let r = Row {
+                unread: is_unread,
+                ..row(&["dana@example.com"], "")
+            };
+            let takes = |when: &When| Ready::would_match(when, &words(), &r, &about);
+            assert_eq!(takes(&unread(true)), is_unread);
+            assert_eq!(takes(&unread(false)), !is_unread);
+            for is in [true, false] {
+                // The search written from the form says the same, and it is kept whole.
+                let search = as_search(&[Condition::Unread { is }]);
+                assert_eq!(search, if is { "is:unread" } else { "is:read" });
+                assert_eq!(takes(&When::Search(search)), takes(&unread(is)));
+            }
+        }
+        let kept = serde_json::to_value(Condition::Unread { is: true }).unwrap();
+        assert_eq!(kept, json!({"field": "unread", "is": true}));
+        let back: Condition = serde_json::from_value(kept).unwrap();
+        assert_eq!(back, Condition::Unread { is: true });
+    }
+
+    #[test]
+    fn rules_that_share_an_id_get_their_own() {
+        let rule = |id: &str, search: &str| json!({"id": id, "on": true, "tint": "red", "when": {"search": search}});
+        let rules: ColorRules = serde_json::from_value(
+            json!({"rules": [rule("1", "a"), rule("1", "b"), rule("", "c")]}),
+        )
+        .unwrap();
+        let ids: std::collections::HashSet<_> = rules.rules.iter().map(|r| &r.id).collect();
+        assert_eq!(ids.len(), 3);
+        assert!(rules.rules[0].id == "1" && rules.rules.iter().all(|r| !r.id.is_empty()));
     }
 
     #[test]

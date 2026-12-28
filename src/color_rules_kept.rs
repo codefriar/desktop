@@ -8,8 +8,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use crate::color_rules::ColorRules;
 use crate::store::Store;
 
-/// The record the rules are kept under.
-const RECORD: &str = "color-rules";
+/// Their store, and the record in it. Lowercase letters only, 16 at most: the engine opens
+/// no other name.
+const RECORD: &str = "colorrules";
 
 struct Kept {
     store: Option<Arc<Store>>,
@@ -29,11 +30,21 @@ fn kept<T>(slot: &Slot, f: impl FnOnce(&mut Option<Kept>) -> T) -> T {
 }
 
 /// Reads the rules from their store, once. Blocking (the keychain): off the main thread.
-/// Test copies and screenshots keep theirs in memory only.
+/// Test copies and screenshots keep theirs in memory only. Where the store does not open
+/// they stay unread until the next launch: a list that could not be saved would look as if
+/// it were, and a backup of it would empty the rules of whoever read it in.
 pub fn load() {
-    let store = (crate::window_frame::kept() && !cfg!(test))
-        .then(|| Store::open_shared(RECORD).ok().map(Arc::new))
-        .flatten();
+    let store = if crate::window_frame::kept() && !cfg!(test) {
+        match Store::open_shared(RECORD) {
+            Ok(store) => Some(Arc::new(store)),
+            Err(error) => {
+                eprintln!("nimbra: the color rules could not be opened: {error:#}");
+                return;
+            }
+        }
+    } else {
+        None
+    };
     if load_into(&KEPT, store) {
         crate::integration::post(crate::integration::Event::ColorRules);
     }
@@ -113,6 +124,26 @@ pub fn restore(from: ColorRules) {
 #[cfg(test)]
 pub fn unread_for_tests() {
     kept(&KEPT, |k| *k = None);
+}
+
+/// Whether `rules`, changed as the app changes them, are there when their own store is
+/// opened again. For a test that has the app's folders (`OneApp`).
+#[cfg(test)]
+pub fn last_for_tests(rules: &ColorRules) -> bool {
+    let open = || Arc::new(Store::open_shared(RECORD).expect("the rules' store"));
+    let slot: Slot = Mutex::new(None);
+    assert!(load_into(&slot, Some(open())));
+    let (store, changed) = change_in(&slot, |kept| {
+        *kept = rules.clone();
+        true
+    })
+    .expect("read")
+    .expect("kept in a store");
+    store.save_soon(RECORD, changed);
+    crate::store::flush(std::time::Instant::now() + std::time::Duration::from_secs(10));
+    let again: Slot = Mutex::new(None);
+    assert!(load_into(&again, Some(open())));
+    kept(&again, |k| k.as_ref().is_some_and(|k| k.rules == *rules))
 }
 
 /// Puts `rules` in place of the kept ones, in memory only.

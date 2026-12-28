@@ -322,6 +322,12 @@ impl Nimbra {
         self.scam_found(m).map(|found| found.verdict)
     }
 
+    /// Whether a conversation has the strong warning: the banner, and the shield in the list.
+    pub(super) fn scam_warned(&self, m: &Mail) -> bool {
+        self.scam_verdict(m)
+            .is_some_and(|verdict| verdict.level == Level::Strong)
+    }
+
     fn scam_found(&self, m: &Mail) -> Option<Found> {
         // A row of Drafts names who the draft is for. Another window's mail is still checked.
         if self.is_demo() || (self.in_drafts() && self.mails.iter().any(|row| row.id == m.id)) {

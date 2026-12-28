@@ -56,7 +56,7 @@ color-rules-all = 次のすべてに一致
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = 条件{ $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# five below it, the second "is" or "is not" and so on.
+# six below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = 確認する項目
 color-rules-match-a11y = 一致のしかた
 # What a condition looks at. The domain is what is after the @ in the sender's address.
@@ -65,6 +65,8 @@ color-rules-field-sender = 送信者
 color-rules-field-subject = 件名
 color-rules-field-label = ラベル
 color-rules-field-attachment = 添付ファイル
+# Whether the mail is unread or read.
+color-rules-field-status = 状態
 # How a condition matches. The first two come between "Sender domain", "Sender" or "Label"
 # and what was typed or chosen: "Sender domain is example.com".
 color-rules-is = が次と一致
@@ -75,6 +77,9 @@ color-rules-contains-not = が次を含まない
 # After "Attachment": the mail has one, or has none.
 color-rules-has = あり
 color-rules-has-none = なし
+# After "Status": the mail is unread, or is read.
+color-rules-unread = 未読
+color-rules-read = 既読
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = name@example.com
@@ -170,6 +175,15 @@ color-rules-words-attachment =
 color-rules-words-attachment-not =
     { $place ->
        *[later] 添付ファイルなし
+    }
+# The mail is unread, or is read.
+color-rules-words-unread =
+    { $place ->
+       *[later] 未読
+    }
+color-rules-words-read =
+    { $place ->
+       *[later] 既読
     }
 # Several conditions, which mail has to meet all of: { $rest } is all but the last, joined by
 # the separator below ("a, b and c").

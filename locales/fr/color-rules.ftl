@@ -56,7 +56,7 @@ color-rules-all = Remplir toutes ces conditions
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = Condition { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# five below it, the second "is" or "is not" and so on.
+# six below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = Élément à vérifier
 color-rules-match-a11y = Type de correspondance
 # What a condition looks at. The domain is what is after the @ in the sender's address.
@@ -65,6 +65,8 @@ color-rules-field-sender = Expéditeur
 color-rules-field-subject = Objet
 color-rules-field-label = Libellé
 color-rules-field-attachment = Pièce jointe
+# Whether the mail is unread or read.
+color-rules-field-status = État
 # How a condition matches. The first two come between "Sender domain", "Sender" or "Label"
 # and what was typed or chosen: "Sender domain is example.com".
 color-rules-is = est
@@ -75,6 +77,9 @@ color-rules-contains-not = ne contient pas
 # After "Attachment": the mail has one, or has none.
 color-rules-has = présente
 color-rules-has-none = absente
+# After "Status": the mail is unread, or is read.
+color-rules-unread = non lue
+color-rules-read = lue
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = nom@example.com
@@ -180,6 +185,17 @@ color-rules-words-attachment-not =
     { $place ->
         [first] N’a pas de pièce jointe
        *[later] n’a pas de pièce jointe
+    }
+# The mail is unread, or is read.
+color-rules-words-unread =
+    { $place ->
+        [first] Est non lue
+       *[later] est non lue
+    }
+color-rules-words-read =
+    { $place ->
+        [first] Est lue
+       *[later] est lue
     }
 # Several conditions, which mail has to meet all of: { $rest } is all but the last, joined by
 # the separator below ("a, b and c").

@@ -1,4 +1,4 @@
-//! Settings › Appearance › Color rules: the rules in order, the one that wins on top, each
+//! Settings › Appearance › Color rules, a page of its own: the rules in order, the one that wins on top, each
 //! with its colour and what it matches in words. A rule is opened in the full form
 //! (`color_rule_sheet.rs`, drawn over this window), switched on or off, moved (dragged, or
 //! from its menu) and deleted. The rules can change while the page is open, so everything
@@ -25,6 +25,8 @@ const QUESTION_CHARS: usize = 160;
 /// What the page holds besides the rules.
 #[derive(Default)]
 pub(super) struct Pane {
+    /// Its page is open, from its row on Appearance.
+    page: bool,
     menu: Option<Menu>,
     /// Where each rule's menu button was last drawn, by the rule's id.
     buttons: RefCell<HashMap<String, Rc<Cell<gpui::Bounds<gpui::Pixels>>>>>,
@@ -93,6 +95,7 @@ impl Item {
 /// A control of a rule's row.
 #[derive(Clone, Copy)]
 enum Part {
+    Grip,
     Edit,
     Switch,
     More,
@@ -102,6 +105,7 @@ impl Part {
     /// Its stop on the rule `id`: the rule's wherever it is moved to.
     fn stop(self, id: &str) -> gpui::ElementId {
         let part = match self {
+            Part::Grip => "grip",
             Part::Edit => "edit",
             Part::Switch => "switch",
             Part::More => "more",
@@ -112,6 +116,8 @@ impl Part {
 
 /// New rule's stop.
 const NEW: &str = "color-rule-new";
+/// The stop of the row on Appearance that opens the page.
+const ROW: &str = "color-rules";
 
 /// A rule being dragged to another place, and what follows the pointer meanwhile: its row.
 #[derive(Clone)]
@@ -208,6 +214,8 @@ fn condition_words(condition: &Condition, first: bool) -> SharedString {
         Condition::Attachment { has: false } => {
             t!("color-rules-words-attachment-not", place = place)
         }
+        Condition::Unread { is: true } => t!("color-rules-words-unread", place = place),
+        Condition::Unread { is: false } => t!("color-rules-words-read", place = place),
     }
 }
 
@@ -233,17 +241,30 @@ impl Face {
         }
     }
 
-    /// The row: a grip, the colour and the words, then `controls`, which go under the words
-    /// where there is no room beside them.
-    fn row(&self, t: &Theme, controls: [AnyElement; 3]) -> Div {
+    /// The row: a `grip` where there are others to move it past, the colour and the words
+    /// with the colour's name under them, then `controls`, which go under the words where
+    /// there is no room beside them.
+    fn row(&self, t: &Theme, grip: Option<AnyElement>, controls: [AnyElement; 3]) -> Div {
         let words = div()
-            .flex_1()
-            .min_w(dp(0.))
+            .w_full()
             .line_clamp(WORD_LINES)
             .text_ellipsis()
             .text_color(if self.on { t.text } else { t.text3 })
             .when(self.by_search, |d| d.font_family(crate::theme::MONO))
             .child(self.words.clone());
+        // Some colours are close to each other to some eyes.
+        let color = t!(
+            "color-rules-row-a11y",
+            color = tint_name(self.tint).to_string()
+        );
+        let words = div()
+            .flex_1()
+            .min_w(dp(0.))
+            .flex()
+            .flex_col()
+            .gap(dp(2.))
+            .child(words)
+            .child(meta(color, t.text3));
         let swatch = div()
             .flex_none()
             .size(dp(14.))
@@ -267,9 +288,7 @@ impl Face {
                     .min_w(dp(0.))
                     .items_center()
                     .gap(dp(12.))
-                    .when(self.several, |d| {
-                        d.child(div().flex_none().child(icon("grip", 16., t.faint)))
-                    })
+                    .children(grip)
                     .child(swatch)
                     .child(words),
             )
@@ -292,15 +311,110 @@ impl Face {
             still_switch(t, self.on).into_any_element(),
             crate::ui::icon_button(t, "more").into_any_element(),
         ];
-        self.row(t, controls)
+        let grip = self.several.then(|| Self::grip(t).into_any_element());
+        self.row(t, grip, controls)
+    }
+
+    /// What says the row can be moved, as on an account's.
+    fn grip(t: &Theme) -> Div {
+        div()
+            .flex_none()
+            .p(dp(4.))
+            .m(dp(-4.))
+            .rounded(dp(6.))
+            .child(icon("grip", 16., t.text3))
     }
 }
 
 impl SettingsWindow {
-    /// The rules, or what they are for while there are none, and New rule. `None` before the
-    /// saved ones are read.
-    pub(super) fn color_rules(&mut self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let rules = color_rules_kept::read(|kept| kept.rules.clone())?;
+    /// Appearance's row that opens the page, how many rules there are as its value. `None`
+    /// before the saved ones are read.
+    pub(super) fn color_rules_row(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let setting = setting!(
+            Appearance,
+            "color-rules",
+            "settings-color-rules",
+            "color-rules-empty",
+            keywords = [
+                "rules",
+                "highlight",
+                "tint",
+                "background",
+                "sender",
+                "domain"
+            ],
+            available = |_| color_rules_kept::read(|_| ()).is_some()
+        );
+        let count = color_rules_kept::read(|kept| kept.rules.len())?;
+        let shown = (count > 0).then(|| count.to_string());
+        let hover = t.hover;
+        let row = div()
+            .id(ROW)
+            .role(Role::Button)
+            .spoken(setting.label(), setting.detail())
+            .when_some(shown.clone(), |d, shown| d.aria_value(shown))
+            .stop(self.stops.get(ROW, cx), t)
+            .rounded(dp(14.))
+            .cursor_pointer()
+            .hover(move |s| s.bg(hover))
+            .child(row(
+                t,
+                &setting.label(),
+                &setting.detail(),
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(dp(6.))
+                    .text_color(t.text3)
+                    .children(shown)
+                    .child(icon("next", 14., t.text3)),
+            ))
+            .on_click(cx.listener(|this, _, _, cx| this.open_color_rules(cx)));
+        Some(group(t, None, vec![row.into_any_element()]))
+    }
+
+    /// The page, the keys on its way back.
+    pub(super) fn open_color_rules(&mut self, cx: &mut Context<Self>) {
+        self.color_rules.page = true;
+        self.focus_on_page("settings-back", cx);
+    }
+
+    /// Whether the page is what Settings shows.
+    pub(super) fn on_color_rules(&self) -> bool {
+        self.tab == Tab::Appearance
+            && self.color_rules.page
+            && color_rules_kept::read(|_| ()).is_some()
+    }
+
+    /// Back from the page, the keys on the row it was opened from; whether it was open.
+    pub(super) fn close_color_rules(&mut self, cx: &mut Context<Self>) -> bool {
+        let open = self.on_color_rules();
+        self.color_rules.page = false;
+        if open {
+            self.focus_on_page(ROW, cx);
+        }
+        open
+    }
+
+    /// The keys to the control `stop`, scrolled into view. Return may be what moved them
+    /// there, and still be down.
+    fn focus_on_page(&mut self, stop: impl Into<gpui::ElementId>, cx: &mut Context<Self>) {
+        let target = self.stops.handle(stop.into(), cx);
+        self.stops.reveal();
+        self.held_target = Some(target.clone());
+        self.pending_focus = Some(target);
+        cx.notify();
+    }
+
+    /// The page: the rules, or what they are for while there are none, and New rule.
+    pub(super) fn color_rules_page(
+        &mut self,
+        t: &Theme,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let Some(rules) = color_rules_kept::read(|kept| kept.rules.clone()) else {
+            return Vec::new();
+        };
         self.color_rules
             .buttons
             .borrow_mut()
@@ -337,25 +451,7 @@ impl SettingsWindow {
             .child(note)
             .children(list)
             .child(div().flex().child(new));
-        Some(self.setting_group(
-            t,
-            setting!(
-                Appearance,
-                "color-rules",
-                "settings-color-rules",
-                keywords = [
-                    "rules",
-                    "highlight",
-                    "tint",
-                    "background",
-                    "sender",
-                    "domain"
-                ],
-                available = |_| color_rules_kept::read(|_| ()).is_some()
-            ),
-            content.into_any_element(),
-            cx,
-        ))
+        vec![content.into_any_element()]
     }
 
     /// The rule at place `i` of `count`. Dragged, it lifts and the rows between slide aside.
@@ -368,6 +464,27 @@ impl SettingsWindow {
     ) -> AnyElement {
         let face = Face::of(rule, count > 1);
         let words = face.words.clone();
+        let grip = face.several.then(|| {
+            let stop = Part::Grip.stop(&rule.id);
+            let (up, down) = (rule.id.clone(), rule.id.clone());
+            Face::grip(t)
+                .id(stop.clone())
+                .role(Role::Button)
+                .aria_description(words.clone())
+                .stop(self.stops.get(stop, cx).round(6.), t)
+                .key_context("SettingsGrip")
+                .on_action(
+                    cx.listener(move |this, _: &MoveUp, _, cx| this.move_color_rule(&up, -1, cx)),
+                )
+                .on_action(
+                    cx.listener(move |this, _: &MoveDown, _, cx| {
+                        this.move_color_rule(&down, 1, cx)
+                    }),
+                )
+                .cursor(gpui::CursorStyle::OpenHand)
+                .labelled_tip(t.dark, t!("settings-drag-to-reorder"), "")
+                .into_any_element()
+        });
         let edit = {
             let (stop, id) = (Part::Edit.stop(&rule.id), rule.id.clone());
             button(t, ButtonKind::Secondary, &t!("color-rules-edit"), None)
@@ -431,7 +548,7 @@ impl SettingsWindow {
             more.into_any_element(),
         ];
         let row = face
-            .row(t, controls)
+            .row(t, grip, controls)
             .id(("color-rule", i))
             .role(Role::ListItem)
             .aria_label(words)
@@ -457,6 +574,14 @@ impl SettingsWindow {
                 cx.notify();
             }))
             .into_any_element()
+    }
+
+    /// ↑ or ↓ on a rule's grip: a place up or down, the grip keeping the keys.
+    fn move_color_rule(&mut self, id: &str, by: isize, cx: &mut Context<Self>) {
+        crate::ui::set_keyboard_focus(true);
+        put_rule(id, |_, at| at.checked_add_signed(by));
+        self.stops.reveal();
+        cx.notify();
     }
 
     /// The full form over this window, for the rule `editing` or a new one, the keys in it.
@@ -492,7 +617,7 @@ impl SettingsWindow {
     /// Closes the form or the menu; whether one was open.
     pub(super) fn close_over_color_rules(&mut self, cx: &mut Context<Self>) -> bool {
         if self.owner.read(cx).rule_sheet_in_settings() {
-            self.owner.update(cx, |n, cx| n.close_rule_sheet(cx));
+            self.owner.update(cx, |n, cx| n.dismiss_rule_sheet(cx));
             return true;
         }
         self.close_color_rule_menu(cx)
@@ -520,8 +645,10 @@ impl SettingsWindow {
         }
     }
 
-    /// Another section shows: the menu and the question close, the keys on the new page.
+    /// A section shows in the page's place: the menu and the question close too, the keys on
+    /// the section.
     pub(super) fn leave_color_rules(&mut self, cx: &mut Context<Self>) {
+        self.color_rules.page = false;
         let menu = self.color_rules.menu.take().is_some();
         let asked = self.color_rules.deleting.take().is_some();
         if asked {
@@ -535,8 +662,7 @@ impl SettingsWindow {
     /// The keys to a control of a rule, or to New rule. Where the page shows neither: to the
     /// sections, or the way back to them in a window too narrow for both.
     fn focus_color_rule(&mut self, to: Option<(Part, &str)>, cx: &mut Context<Self>) {
-        let read = color_rules_kept::read(|_| ()).is_some();
-        let shown = self.tab == Tab::Appearance && read;
+        let shown = self.on_color_rules();
         let target = if !shown && (!self.single || self.listing) {
             self.sidebar_focus.clone()
         } else {

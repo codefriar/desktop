@@ -56,7 +56,7 @@ color-rules-all = Voldoet aan al deze voorwaarden
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = Voorwaarde { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# five below it, the second "is" or "is not" and so on.
+# six below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = Wat wordt gecontroleerd
 color-rules-match-a11y = Hoe het moet overeenkomen
 # What a condition looks at. The domain is what is after the @ in the sender's address.
@@ -65,6 +65,8 @@ color-rules-field-sender = Afzender
 color-rules-field-subject = Onderwerp
 color-rules-field-label = Label
 color-rules-field-attachment = Bijlage
+# Whether the mail is unread or read.
+color-rules-field-status = Status
 # How a condition matches. The first two come between "Sender domain", "Sender" or "Label"
 # and what was typed or chosen: "Sender domain is example.com".
 color-rules-is = is
@@ -75,6 +77,9 @@ color-rules-contains-not = bevat niet
 # After "Attachment": the mail has one, or has none.
 color-rules-has = aanwezig
 color-rules-has-none = afwezig
+# After "Status": the mail is unread, or is read.
+color-rules-unread = ongelezen
+color-rules-read = gelezen
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = naam@example.com
@@ -180,6 +185,17 @@ color-rules-words-attachment-not =
     { $place ->
         [first] Heeft geen bijlage
        *[later] heeft geen bijlage
+    }
+# The mail is unread, or is read.
+color-rules-words-unread =
+    { $place ->
+        [first] Is ongelezen
+       *[later] is ongelezen
+    }
+color-rules-words-read =
+    { $place ->
+        [first] Is gelezen
+       *[later] is gelezen
     }
 # Several conditions, which mail has to meet all of: { $rest } is all but the last, joined by
 # the separator below ("a, b and c").

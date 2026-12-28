@@ -6900,7 +6900,7 @@ impl Nimbra {
                 } else if this.account_sheet_over_main() {
                     this.close_account_sheet(cx);
                 } else if this.rule_sheet_here() {
-                    this.close_rule_sheet(cx);
+                    this.dismiss_rule_sheet(cx);
                 } else if this.dismiss_notice(cx) {
                     // The notice at the bottom, before the panes (`menus::notices`).
                 } else if this.reader_stops.has_focus(window) {

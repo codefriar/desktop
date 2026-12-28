@@ -686,6 +686,10 @@ fn every_titled_row_drawn_is_in_search() {
         s.blocked_page = true;
     });
     look(&mut scx, &|s, cx| {
+        s.show(Tab::Appearance, None, cx);
+        s.open_color_rules(cx);
+    });
+    look(&mut scx, &|s, cx| {
         s.show(Tab::Assistants, None, cx);
         s.activity_page = true;
     });

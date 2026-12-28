@@ -7429,6 +7429,11 @@ fn a_conversation_with_a_draft_read_again_folds_no_message_open() {
     fake.add_message("t1", "d1", &["DRAFT"], 1_500);
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    // The first check may list the inbox from a store with nothing in it yet; the next one
+    // has it.
+    downloaded(&nimbra, cx);
+    nimbra.update(cx, |n, cx| n.refresh(cx));
+    cx.run_until_parked();
     nimbra.update(cx, |n, cx| {
         let account = n.account_id.clone();
         assert!(n.open_listed(&account, "t1", cx), "t1 is listed");

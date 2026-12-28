@@ -3,7 +3,7 @@
 settings-backup = Biztonsági mentés
 settings-backup-title = Beállítások mentése
 # Shown under the buttons until one is used.
-settings-backup-detail = Beállítások, fiókok, aláírások, sablonok, szűrők, címek, jegyzetek, címkeszínek, színszabályok, billentyűparancsok, gyorsműveletek és húzási műveletek, egy fájlban. A színszabályok tartalmazzák a bennük megadott címeket és tárgyszavakat. A jelszavak, a bejelentkezések és a levelek kimaradnak. A fájl nincs titkosítva.
+settings-backup-detail = Beállítások, fiókok, aláírások, sablonok, szűrők, címek, jegyzetek, címkeszínek, színszabályok, billentyűparancsok, gyorsműveletek és húzási műveletek, egy fájlban. A színszabályok tartalmazzák a bennük megadott címeket és a tárgyban keresett szavakat. A jelszavak, a bejelentkezések és a levelek kimaradnak. A fájl nincs titkosítva.
 settings-backup-export = Exportálás…
 settings-backup-import = Importálás…
 # The button of the system's Open dialog.

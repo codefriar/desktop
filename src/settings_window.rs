@@ -1086,16 +1086,13 @@ impl SettingsWindow {
             self.sig_chips_measured = false;
             self.editing_account = None;
         }
-        let left = tab != self.tab;
         self.tab = tab;
         #[cfg(target_os = "macos")]
         if tab == Tab::Notifications {
             crate::notify::refresh_settings();
         }
         self.listing = false;
-        if left {
-            self.leave_color_rules(cx);
-        }
+        self.leave_color_rules(cx);
         if tab == Tab::Diagnostics {
             self.read_diagnostics(cx);
         }
@@ -1920,6 +1917,7 @@ impl Render for SettingsWindow {
         let content = match tab {
             Tab::General => self.general(&t, cx),
             Tab::Accounts => self.accounts(&t, cx),
+            Tab::Appearance if self.on_color_rules() => self.color_rules_page(&t, cx),
             Tab::Appearance => self.appearance(&t, cx),
             Tab::Reading => self.reading(&t, cx),
             Tab::Composing => self.composing(&t, cx),
@@ -1937,6 +1935,9 @@ impl Render for SettingsWindow {
         // A page under the section: the back link's label and the page's title.
         let subpage = match tab {
             Tab::Privacy if self.blocked_page => Some((tab.label(), t!("settings-blocked"))),
+            Tab::Appearance if self.on_color_rules() => {
+                Some((tab.label(), t!("settings-color-rules")))
+            }
             Tab::Shortcuts if self.quick.is_some() => {
                 self.quick_title().map(|title| (tab.label(), title))
             }
@@ -3891,7 +3892,9 @@ impl SettingsWindow {
         // to the list.
         let editing = !adding && self.editing_account.take().is_some();
         let quick = self.close_quick(cx);
+        let color_rules = self.close_color_rules(cx);
         let on_page = self.blocked_page
+            || color_rules
             || self.activity_page
             || adding
             || editing
@@ -5343,7 +5346,7 @@ impl SettingsWindow {
         );
         let row_buttons = self.row_buttons(t, cx);
         let pictures = self.profile_pictures(t, cx);
-        let color_rules = self.color_rules(t, cx);
+        let color_rules = self.color_rules_row(t, cx);
         // Only the Mac's Dock takes another icon from a running app: Windows' shortcuts and a
         // Linux desktop's dock read the installed program's own.
         let icons = cfg!(target_os = "macos").then(|| {
@@ -12967,7 +12970,7 @@ fn per_row(count: usize, room: f32, gap: f32, least: f32) -> usize {
         .unwrap_or(counts.last().copied().unwrap_or(1))
 }
 
-fn label_width(cx: &App, text: &str, size: f32) -> f32 {
+pub(super) fn label_width(cx: &App, text: &str, size: f32) -> f32 {
     crate::app::text_width_in(text, size, crate::theme::SANS, FontWeight::MEDIUM, cx)
 }
 

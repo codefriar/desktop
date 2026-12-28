@@ -95,10 +95,10 @@ pub(super) const SEARCH_TIPS: &[(&str, &str)] = &[
 ];
 
 /// The tip whose words are only an example, so they are the language's own ("-mot  a OR b").
-const COMBINE_TIP: &str = "search-tip-combine";
+pub(super) const COMBINE_TIP: &str = "search-tip-combine";
 
 /// What a tip shows to type, its message `what`.
-fn tip_words(typed: &'static str, what: &str) -> SharedString {
+pub(super) fn tip_words(typed: &'static str, what: &str) -> SharedString {
     if what == COMBINE_TIP {
         t!("search-tip-combine-words")
     } else {
@@ -146,7 +146,7 @@ fn finished(typed: &str, start: usize, word: &str) -> String {
 }
 
 /// A search word for a label or folder by name (`in:"Work/Clients"`).
-fn in_word(name: &str) -> String {
+pub(super) fn in_word(name: &str) -> String {
     use nimbra_core::query::{Group, Place, Term, What};
     Query {
         groups: vec![Group(vec![Term {

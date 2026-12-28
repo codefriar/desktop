@@ -56,7 +56,7 @@ color-rules-all = Kaikkien näiden on täytyttävä
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = Ehto { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# five below it, the second "is" or "is not" and so on.
+# six below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = Mitä tarkistetaan
 color-rules-match-a11y = Miten sen on vastattava
 # What a condition looks at. The domain is what is after the @ in the sender's address.
@@ -65,6 +65,8 @@ color-rules-field-sender = Lähettäjä
 color-rules-field-subject = Aihe
 color-rules-field-label = Tunniste
 color-rules-field-attachment = Liite
+# Whether the mail is unread or read.
+color-rules-field-status = Tila
 # How a condition matches. The first two come between "Sender domain", "Sender" or "Label"
 # and what was typed or chosen: "Sender domain is example.com".
 color-rules-is = on
@@ -75,6 +77,9 @@ color-rules-contains-not = ei sisällä
 # After "Attachment": the mail has one, or has none.
 color-rules-has = on
 color-rules-has-none = ei ole
+# After "Status": the mail is unread, or is read.
+color-rules-unread = lukematon
+color-rules-read = luettu
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = nimi@example.com
@@ -180,6 +185,17 @@ color-rules-words-attachment-not =
     { $place ->
         [first] Ei sisällä liitettä
        *[later] ei sisällä liitettä
+    }
+# The mail is unread, or is read.
+color-rules-words-unread =
+    { $place ->
+        [first] On lukematon
+       *[later] on lukematon
+    }
+color-rules-words-read =
+    { $place ->
+        [first] On luettu
+       *[later] on luettu
     }
 # Several conditions, which mail has to meet all of: { $rest } is all but the last, joined by
 # the separator below ("a, b and c").

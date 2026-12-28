@@ -56,7 +56,7 @@ color-rules-all = Match all of these
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = Condition { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# five below it, the second "is" or "is not" and so on.
+# six below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = What to check
 color-rules-match-a11y = How it has to match
 # What a condition looks at. The domain is what is after the @ in the sender's address.
@@ -65,6 +65,8 @@ color-rules-field-sender = Sender
 color-rules-field-subject = Subject
 color-rules-field-label = Label
 color-rules-field-attachment = Attachment
+# Whether the mail is unread or read.
+color-rules-field-status = Status
 # How a condition matches. The first two come between "Sender domain", "Sender" or "Label"
 # and what was typed or chosen: "Sender domain is example.com".
 color-rules-is = is
@@ -75,6 +77,9 @@ color-rules-contains-not = does not contain
 # After "Attachment": the mail has one, or has none.
 color-rules-has = has
 color-rules-has-none = has none
+# After "Status": the mail is unread, or is read.
+color-rules-unread = unread
+color-rules-read = read
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = name@example.com
@@ -110,7 +115,7 @@ color-rules-save = Save rule
 settings-color-rules = Color rules
 # Over the list of rules. The highest is the first in the list.
 color-rules-order = When several rules match, the highest one wins.
-# In place of the list while there are no rules.
+# Under "Color rules" on Appearance, and in place of the list while there are no rules.
 color-rules-empty = Give mail a background color by who sent it or what it is about.
 color-rules-new = New rule
 # The button on a rule in the list, which opens the full form.
@@ -180,6 +185,17 @@ color-rules-words-attachment-not =
     { $place ->
         [first] Has no attachment
        *[later] has no attachment
+    }
+# The mail is unread, or is read.
+color-rules-words-unread =
+    { $place ->
+        [first] Is unread
+       *[later] is unread
+    }
+color-rules-words-read =
+    { $place ->
+        [first] Is read
+       *[later] is read
     }
 # Several conditions, which mail has to meet all of: { $rest } is all but the last, joined by
 # the separator below ("a, b and c").

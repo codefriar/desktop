@@ -56,7 +56,7 @@ color-rules-all = 符合以下所有条件
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = 条件 { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# five below it, the second "is" or "is not" and so on.
+# six below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = 检查内容
 color-rules-match-a11y = 匹配方式
 # What a condition looks at. The domain is what is after the @ in the sender's address.
@@ -65,6 +65,8 @@ color-rules-field-sender = 发件人
 color-rules-field-subject = 主题
 color-rules-field-label = 标签
 color-rules-field-attachment = 附件
+# Whether the mail is unread or read.
+color-rules-field-status = 状态
 # How a condition matches. The first two come between "Sender domain", "Sender" or "Label"
 # and what was typed or chosen: "Sender domain is example.com".
 color-rules-is = 是
@@ -75,6 +77,9 @@ color-rules-contains-not = 不包含
 # After "Attachment": the mail has one, or has none.
 color-rules-has = 有
 color-rules-has-none = 没有
+# After "Status": the mail is unread, or is read.
+color-rules-unread = 未读
+color-rules-read = 已读
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = name@example.com
@@ -94,7 +99,7 @@ color-rules-same-syntax = 与搜索的语法相同
 color-rules-search-unread = 无法将其识别为搜索，因此无法存储。
 # When the search text was written from the form. It finds "notexample.com" for "example.com".
 color-rules-search-looser = 搜索文本会匹配名称和地址的一部分，因此着色的邮件可能比表单更多。
-color-rules-search-never = 其中一部分无法通过列表检查，因此这条规则不会为任何邮件着色。
+color-rules-search-never = 其中一部分无法在列表中检查，因此这条规则不会为任何邮件着色。
 color-rules-search-later = 某些行要等邮件载入后才会显示颜色。
 color-rules-search-partial = 普通字词只在发件人、收件人、主题和预览中查找，而不是在整封邮件中查找。
 # Over up to three conversations from the list, in the color chosen.
@@ -170,6 +175,15 @@ color-rules-words-attachment =
 color-rules-words-attachment-not =
     { $place ->
        *[later] 没有附件
+    }
+# The mail is unread, or is read.
+color-rules-words-unread =
+    { $place ->
+       *[later] 未读
+    }
+color-rules-words-read =
+    { $place ->
+       *[later] 已读
     }
 # Several conditions, which mail has to meet all of: { $rest } is all but the last, joined by
 # the separator below ("a, b and c").

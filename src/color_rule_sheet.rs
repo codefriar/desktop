@@ -5,6 +5,8 @@
 
 #[path = "color_rule_form.rs"]
 mod form;
+#[path = "color_rule_tips.rs"]
+mod tips;
 
 use super::row_tints::tint_name;
 use super::settings_keys::{Keyed as _, ListChoose, ListDown, ListUp, Stops};
@@ -16,8 +18,9 @@ use crate::color_rules::{
 use crate::color_rules_kept;
 use form::rule_preview;
 use gpui::ScrollHandle;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use tips::{Tips, note_place, rule_search_events};
 
 gpui::actions!(
     rule_sheet,
@@ -112,6 +115,8 @@ enum Stop {
     /// The search text.
     Search,
     Cancel,
+    /// The X.
+    Close,
 }
 
 impl Stop {
@@ -130,6 +135,7 @@ impl Stop {
             Stop::AddCondition => "rule-sheet-add-condition".into(),
             Stop::Search => "rule-sheet-search".into(),
             Stop::Cancel => "rule-sheet-cancel".into(),
+            Stop::Close => "rule-sheet-close".into(),
         }
     }
 }
@@ -142,6 +148,15 @@ enum Field {
     Subject,
     Label,
     Attachment,
+    /// Unread or read.
+    Status,
+}
+
+impl Field {
+    /// Whether it is given something: words, or a label.
+    fn has_value(self) -> bool {
+        !matches!(self, Field::Attachment | Field::Status)
+    }
 }
 
 /// A condition of the full form as it is being set up.
@@ -149,7 +164,7 @@ struct Line {
     /// Its own as long as the sheet is open, whichever are removed.
     id: usize,
     field: Field,
-    /// `is`, `contains` or `has`; false for the opposite.
+    /// `is`, `contains`, `has` or unread; false for the opposite.
     is: bool,
     /// The words typed. They stay while another field is looked at.
     text: Entity<TextInput>,
@@ -181,6 +196,7 @@ impl Line {
                 name: self.label.clone(),
             },
             Field::Attachment => Condition::Attachment { has: is },
+            Field::Status => Condition::Unread { is },
         }
         .clean()
     }
@@ -208,6 +224,10 @@ struct Previewed {
     snippet: String,
 }
 
+/// Where the search field was last drawn, and the window's width and height
+/// (`color_rule_tips.rs`).
+type SearchPlace = Rc<Cell<Option<(ChoiceAnchorPlace, (f32, f32))>>>;
+
 /// The most rows the preview shows.
 const PREVIEWS: usize = 3;
 
@@ -218,7 +238,13 @@ struct Full {
     next: usize,
     /// The search text is what matches, not the conditions. The other is kept as it was left.
     by_search: bool,
+    /// When that last changed: its highlight slides.
+    switched: Option<std::time::Instant>,
     search: Entity<TextInput>,
+    /// The list of what to type under it, where the field is for it, and its scroll.
+    tips: Option<Tips>,
+    search_place: SearchPlace,
+    tips_scroll: ScrollHandle,
     /// The search text as last written from the form; blank until it is.
     written: String,
     /// What the search text cannot do; `None` while it does not read.
@@ -261,9 +287,10 @@ impl Full {
 
     /// The place its value is typed or chosen in, on the condition `line`.
     fn first_of(line: &Line) -> Stop {
-        match line.field {
-            Field::Attachment => Stop::Field(line.id),
-            _ => Stop::Value(line.id),
+        if line.field.has_value() {
+            Stop::Value(line.id)
+        } else {
+            Stop::Field(line.id)
         }
     }
 
@@ -285,7 +312,7 @@ impl Full {
         }
         for line in &self.lines {
             order.extend([Stop::Field(line.id), Stop::Match(line.id)]);
-            if line.field != Field::Attachment {
+            if line.field.has_value() {
                 order.push(Stop::Value(line.id));
             }
             order.push(Stop::Remove(line.id));
@@ -423,6 +450,8 @@ impl RuleSheet {
             None if self.by_subject() => vec![Stop::Choice, Stop::Subject],
             None => vec![Stop::Choice],
         };
+        // In the title's row, after the full form's mode.
+        order.insert(usize::from(self.full.is_some()), Stop::Close);
         order.push(Stop::Color);
         order.push(match self.full {
             Some(_) => Stop::Cancel,
@@ -449,8 +478,13 @@ const SHEET_PAD: f32 = 16.;
 const SHEET_RADIUS: f32 = 14.;
 const SHEET_GAP: f32 = 14.;
 const SHEET_MARGIN: f32 = 8.;
-const CHOICE_RADIUS: f32 = 8.;
-const SWATCH_GAP: f32 = 10.;
+const CHOICE_RADIUS: f32 = 7.;
+/// The room at the sides of a choice's words.
+const CHOICE_PAD: f32 = 9.;
+/// The room around the choices, inside their frame.
+const CHOICES_PAD: f32 = 3.;
+/// As in the Space sheet.
+const SWATCH_GAP: f32 = 8.;
 
 impl Nimbra {
     /// The one conversation an action would be on; `None` with several picked.
@@ -686,7 +720,7 @@ impl Nimbra {
         let by_search = search.is_some();
         let search = cx.new(|cx| {
             let mut input = TextInput::new(cx, "", t.faint, t.violet);
-            input.set_label(t!("color-rules-same-syntax"));
+            input.set_label(t!("color-rules-search"));
             input.fit_text();
             input.set(search.unwrap_or_default(), usize::MAX, cx);
             input
@@ -695,7 +729,11 @@ impl Nimbra {
             next: lines.len(),
             lines,
             by_search,
-            _search_events: rule_input_events(&search, cx),
+            switched: None,
+            _search_events: rule_search_events(&search, cx),
+            tips: None,
+            search_place: Rc::default(),
+            tips_scroll: ScrollHandle::new(),
             search,
             written: String::new(),
             caveats: None,
@@ -717,6 +755,7 @@ impl Nimbra {
             Condition::Subject { has, text } => (Field::Subject, has, text),
             Condition::Label { is, name } => (Field::Label, is, name),
             Condition::Attachment { has } => (Field::Attachment, has, String::new()),
+            Condition::Unread { is } => (Field::Status, is, String::new()),
         };
         let (typed, label) = match field {
             Field::Label => (String::new(), value),
@@ -794,6 +833,9 @@ impl Nimbra {
         let Some(full) = self.full_mut() else {
             return;
         };
+        if full.by_search != by_search {
+            full.switched = Some(std::time::Instant::now());
+        }
         full.by_search = by_search;
         if by_search {
             let now = full.search.read(cx).text();
@@ -976,13 +1018,13 @@ impl Nimbra {
             return;
         }
         let preview = when.as_ref().map_or_else(Vec::new, |when| {
+            let ready = Ready::one(when, &words);
             self.visible()
                 .into_iter()
                 .map(|row| &self.mails[row])
                 .filter(|mail| {
-                    self.with_about(mail, |about| {
-                        Ready::would_match(when, &words, &mail.row, about)
-                    })
+                    self.with_about(mail, |about| ready.takes(&mail.row, about))
+                        && !self.scam_warned(mail)
                 })
                 .take(PREVIEWS)
                 .map(|mail| Previewed {
@@ -999,6 +1041,13 @@ impl Nimbra {
             {
                 full.previews += 1;
             }
+        }
+    }
+
+    /// Escape: the list of what to type closes first, then the sheet.
+    pub(super) fn dismiss_rule_sheet(&mut self, cx: &mut Context<Self>) {
+        if !self.rule_tips_close(cx) {
+            self.close_rule_sheet(cx);
         }
     }
 
@@ -1033,7 +1082,8 @@ impl Nimbra {
     }
 
     /// The keys to the sheet's place `to`, scrolled into view.
-    fn rule_sheet_focus(&self, to: Stop, window: &mut Window, cx: &mut Context<Self>) {
+    fn rule_sheet_focus(&mut self, to: Stop, window: &mut Window, cx: &mut Context<Self>) {
+        self.rule_tips_set((to == Stop::Search).then(Tips::default), cx);
         let Some(sheet) = &self.rule_sheet else {
             return;
         };
@@ -1121,7 +1171,7 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &RuleSheetSubmit, _, cx| this.submit_rule_sheet(cx)))
     }
 
-    /// The choices of which mail, each a chip with a radio button's mark.
+    /// The choices of which mail, rows with a check on the one picked, as in a menu.
     fn rule_sheet_choices(
         &self,
         t: &Theme,
@@ -1129,7 +1179,7 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let count = sheet.choices.len();
-        let chips: Vec<_> = sheet
+        let rows: Vec<_> = sheet
             .choices
             .iter()
             .enumerate()
@@ -1150,7 +1200,7 @@ impl Nimbra {
                     Stop::Choice
                 };
                 let stop = sheet.stops.get(Stop::Choice.id(), cx);
-                rule_chip(t, ("rule-sheet-choice", n), words, (n, count), picked, stop).on_click(
+                rule_choice(t, ("rule-sheet-choice", n), words, (n, count), picked, stop).on_click(
                     cx.listener(move |this, _, window, cx| {
                         if let Some(sheet) = &mut this.rule_sheet {
                             sheet.picked = n;
@@ -1166,9 +1216,14 @@ impl Nimbra {
             .aria_label(t!("color-rules-which-a11y"))
             .map(|d| self.rule_sheet_keys(d, Stop::Choice, cx))
             .flex()
-            .flex_wrap()
-            .gap(dp(6.))
-            .children(chips)
+            .flex_col()
+            .gap(dp(2.))
+            // As wide as the subject's field under it, their words in line with its text.
+            .p(dp(CHOICES_PAD))
+            .rounded(dp(CHOICE_RADIUS + CHOICES_PAD))
+            .border_1()
+            .border_color(t.border)
+            .children(rows)
             .into_any_element()
     }
 
@@ -1188,7 +1243,7 @@ impl Nimbra {
                 let id = ("rule-sheet-color", n);
                 super::space_menu::swatch_of(t, id, Some(t.tint_hue(tint)), picked)
                     .role(gpui::Role::RadioButton)
-                    .aria_label(tint_name(tint))
+                    .labelled_tip(t.dark, tint_name(tint), "")
                     .aria_toggled(toggled(picked))
                     .aria_position_in_set(n + 1)
                     .aria_size_of_set(Tint::ALL.len())
@@ -1257,7 +1312,7 @@ impl Nimbra {
             Some(_) => (Stop::Cancel, t!("app-cancel")),
             None => (Stop::More, t!("color-rules-more")),
         };
-        let other = button(t, ButtonKind::Secondary, &words, None)
+        let other = button(t, ButtonKind::Ghost, &words, None)
             .id(stop.id())
             .a11y_button(words)
             .map(|d| self.rule_sheet_keys(d, stop, cx))
@@ -1270,7 +1325,7 @@ impl Nimbra {
             .into_any_element();
         let tint = sheet.tint(same.as_ref());
         let what: Vec<AnyElement> = match &sheet.full {
-            Some(full) => self.rule_form_view(t, sheet, full, cx),
+            Some(full) => vec![self.rule_form_view(t, sheet, full, cx)],
             None => {
                 let field = sheet.by_subject().then(|| {
                     self.rule_sheet_input(t, sheet, Stop::Subject, &sheet.subject, 36., cx)
@@ -1280,6 +1335,22 @@ impl Nimbra {
                     .collect()
             }
         };
+        let modes = sheet
+            .full
+            .as_ref()
+            .map(|full| self.rule_modes(t, sheet, full, cx));
+        let close = crate::ui::icon_button(t, "x")
+            .size(dp(28.))
+            // Its glyph ends where the parts below do, and the title's row grows little.
+            .my(dp(-3.))
+            .mr(dp(-6.))
+            .id(Stop::Close.id())
+            .role(gpui::Role::Button)
+            .labelled_tip(t.dark, t!("accounts-close"), "esc")
+            .map(|d| self.rule_sheet_keys(d, Stop::Close, cx))
+            .stop(sheet.stops.get(Stop::Close.id(), cx), t)
+            .press(t)
+            .on_click(cx.listener(|this, _, _, cx| this.close_rule_sheet(cx)));
         let preview = sheet.full.as_ref().map(|full| rule_preview(t, full, tint));
         let parts = div()
             .id("rule-sheet-parts")
@@ -1292,8 +1363,22 @@ impl Nimbra {
             .track_scroll(&sheet.stops.scroll)
             .child(
                 div()
+                    .flex()
                     .flex_none()
-                    .child(title_text(&sheet.title(), 15., t.text)),
+                    .flex_wrap()
+                    .items_center()
+                    .justify_between()
+                    .gap(dp(8.))
+                    .child(title_text(&sheet.title(), 15., t.text))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .gap(dp(10.))
+                            .children(modes)
+                            .child(close),
+                    ),
             )
             .children(what.into_iter().map(|part| div().flex_none().child(part)))
             .children(note.map(|note| note.flex_none()))
@@ -1303,7 +1388,7 @@ impl Nimbra {
                     .child(self.rule_sheet_colors(t, sheet, tint, cx)),
             )
             .children(preview.map(|preview| div().flex_none().child(preview)))
-            .child(crate::ui::dialog_buttons(Some(other), [submit.into_any_element()]).flex_none());
+            .child(crate::ui::dialog_buttons(None, [other, submit.into_any_element()]).flex_none());
         let width = if sheet.full.is_some() {
             FULL_W
         } else {
@@ -1321,7 +1406,7 @@ impl Nimbra {
             .role(gpui::Role::Dialog)
             .aria_label(sheet.title())
             .key_context("RuleSheet")
-            .on_action(cx.listener(|this, _: &Dismiss, _, cx| this.close_rule_sheet(cx)))
+            .on_action(cx.listener(|this, _: &Dismiss, _, cx| this.dismiss_rule_sheet(cx)))
             .on_action(
                 cx.listener(|this, _: &RuleSheetPageDown, _, cx| this.rule_sheet_page(1., cx)),
             )
@@ -1347,7 +1432,13 @@ impl Nimbra {
                 -6.,
             )])
             .own_press()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    this.rule_tips_close(cx);
+                    cx.stop_propagation();
+                }),
+            )
             .child(parts);
         div()
             .id("rule-sheet-outside")
@@ -1358,17 +1449,22 @@ impl Nimbra {
             // Esc cancels, in Settings too (the main window's Cancel does there).
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                 if event.keystroke.key == "escape" && !event.keystroke.modifiers.modified() {
-                    this.close_rule_sheet(cx);
+                    this.dismiss_rule_sheet(cx);
                     cx.stop_propagation();
                 }
             }))
-            // Not the full form: a stray click would lose what was typed.
-            .when(quick, |d| {
-                d.on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(|this, _, _, cx| this.close_rule_sheet(cx)),
-                )
-            })
+            // Of the full form only the list of what to type: a stray click would lose what
+            // was typed.
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, _, cx| {
+                    if quick {
+                        this.close_rule_sheet(cx);
+                    } else {
+                        this.rule_tips_close(cx);
+                    }
+                }),
+            )
             .map(|d| match sheet.at {
                 Some((x, y)) => d.child(
                     gpui::anchored()
@@ -1384,6 +1480,7 @@ impl Nimbra {
                     .child(panel),
             })
             .children(self.rule_list_view(t, sheet, cx))
+            .children(self.rule_tips_view(t, sheet, cx))
             .into_any_element()
     }
 
@@ -1420,6 +1517,8 @@ impl Nimbra {
             .bg(t.hover)
             .border_1()
             .border_color(t.border)
+            // Beside fields with a list, in their size.
+            .when(height < 36., |d| d.text_size(dp(12.5)))
             .relative()
             .child(div().w_full().child(input.clone()))
             .child(sheet.stops.reveal_for(&focus, radius, t))
@@ -1448,6 +1547,7 @@ fn blank(field: Field) -> Condition {
             name: String::new(),
         },
         Field::Attachment => Condition::Attachment { has: is },
+        Field::Status => Condition::Unread { is },
     }
 }
 
@@ -1471,9 +1571,15 @@ fn rule_note(id: impl Into<gpui::ElementId>, words: SharedString, t: &Theme) -> 
         .aria_live(gpui::Live::Polite)
 }
 
-/// One of a few choices, `(place, count)` among them: a chip with a radio button's mark. The
-/// picked one has the keys (`stop`).
-fn rule_chip(
+/// The same for what keeps the rule from being saved, in the colour of an error. No alert: it
+/// comes and goes while typing.
+fn rule_error(id: impl Into<gpui::ElementId>, words: SharedString, t: &Theme) -> Stateful<Div> {
+    rule_note(id, words, t).text_color(t.error)
+}
+
+/// One of a few choices, `(place, count)` among them: a row with a check on the picked one,
+/// which has the keys (`stop`).
+fn rule_choice(
     t: &Theme,
     id: (&'static str, usize),
     words: SharedString,
@@ -1482,11 +1588,6 @@ fn rule_chip(
     stop: super::settings_keys::Stop,
 ) -> Stateful<Div> {
     let hover = t.hover;
-    let (edge, fill) = if picked {
-        (t.violet, t.selected)
-    } else {
-        (t.control_edge, gpui::transparent_black())
-    };
     div()
         .id(id)
         .role(gpui::Role::RadioButton)
@@ -1494,35 +1595,26 @@ fn rule_chip(
         .aria_toggled(toggled(picked))
         .aria_position_in_set(place + 1)
         .aria_size_of_set(count)
-        .when(picked, |d| d.stop(stop.round(CHOICE_RADIUS), t))
+        .when(picked, |d| d.stop(stop.round(CHOICE_RADIUS), t).bg(t.hover))
         .flex()
         .items_center()
-        .gap(dp(7.))
-        .max_w_full()
-        .px(dp(9.))
-        .py(dp(5.))
+        .gap(dp(10.))
+        .min_h(dp(32.))
+        .px(dp(CHOICE_PAD))
+        .py(dp(6.))
         .rounded(dp(CHOICE_RADIUS))
-        .border_1()
-        .border_color(edge)
-        .bg(fill)
         .cursor_pointer()
-        .when(!picked, |d| d.hover(move |s| s.bg(hover)))
+        .hover(move |s| s.bg(hover))
+        .press(t)
+        // A long address goes on to the next line: whose it is has to be seen whole.
+        .child(div().flex_1().min_w(dp(0.)).child(words))
+        // The check's room is kept, so that picking one moves no words.
         .child(
             div()
-                .flex()
                 .flex_none()
-                .items_center()
-                .justify_center()
-                .size(dp(12.))
-                .rounded_full()
-                .border_1()
-                .border_color(edge)
-                .when(picked, |d| {
-                    d.child(div().size(dp(6.)).rounded_full().bg(t.violet))
-                }),
+                .size(dp(14.))
+                .when(picked, |d| d.child(icon("done", 14., t.violet))),
         )
-        // A long address goes on to the next line: whose it is has to be seen whole.
-        .child(div().min_w(dp(0.)).child(words))
 }
 
 fn toggled(on: bool) -> gpui::Toggled {

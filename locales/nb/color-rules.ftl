@@ -56,7 +56,7 @@ color-rules-all = Oppfyller alle disse
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = Vilkår { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# five below it, the second "is" or "is not" and so on.
+# six below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = Hva som skal sjekkes
 color-rules-match-a11y = Hvordan det skal stemme
 # What a condition looks at. The domain is what is after the @ in the sender's address.
@@ -65,6 +65,8 @@ color-rules-field-sender = Avsender
 color-rules-field-subject = Emne
 color-rules-field-label = Etikett
 color-rules-field-attachment = Vedlegg
+# Whether the mail is unread or read.
+color-rules-field-status = Status
 # How a condition matches. The first two come between "Sender domain", "Sender" or "Label"
 # and what was typed or chosen: "Sender domain is example.com".
 color-rules-is = er
@@ -75,6 +77,9 @@ color-rules-contains-not = inneholder ikke
 # After "Attachment": the mail has one, or has none.
 color-rules-has = finnes
 color-rules-has-none = finnes ikke
+# After "Status": the mail is unread, or is read.
+color-rules-unread = ulest
+color-rules-read = lest
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = navn@example.com
@@ -96,7 +101,7 @@ color-rules-search-unread = Dette kan ikke leses som et søk, så det kan ikke l
 color-rules-search-looser = Søketekst samsvarer med deler av navn og adresser, så den kan fargelegge mer e-post enn skjemaet.
 color-rules-search-never = En del av dette kan ikke sjekkes fra listen, så regelen fargelegger ingenting.
 color-rules-search-later = Noen rader får fargen først når meldingene deres er lastet inn.
-color-rules-search-partial = Vanlige ord søkes det etter i personer, emner og forhåndsvisninger, ikke i hele meldingen.
+color-rules-search-partial = Det søkes etter vanlige ord i personer, emner og forhåndsvisninger, ikke i hele meldingen.
 # Over up to three conversations from the list, in the color chosen.
 color-rules-preview = Forhåndsvisning med e-post som allerede er i listen din
 # In their place when no conversation in the list matches.
@@ -180,6 +185,17 @@ color-rules-words-attachment-not =
     { $place ->
         [first] Har ikke vedlegg
        *[later] har ikke vedlegg
+    }
+# The mail is unread, or is read.
+color-rules-words-unread =
+    { $place ->
+        [first] Er ulest
+       *[later] er ulest
+    }
+color-rules-words-read =
+    { $place ->
+        [first] Er lest
+       *[later] er lest
     }
 # Several conditions, which mail has to meet all of: { $rest } is all but the last, joined by
 # the separator below ("a, b and c").

@@ -1412,7 +1412,7 @@ impl Nimbra {
             (set, words)
         });
         // The row's own colour, solid: what parts two stacked faces (`row_faces`).
-        let ground = if self.in_screener() {
+        let ground = if self.in_screener() && tint.is_none() {
             t.surface.blend(senders_tint(t))
         } else {
             t.surface

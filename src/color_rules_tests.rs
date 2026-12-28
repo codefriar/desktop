@@ -367,6 +367,98 @@ fn drawing_again_works_nothing_out_again() {
 }
 
 #[test]
+fn an_unread_rule_follows_read_and_unread() {
+    let from_dana = Condition::Sender {
+        is: true,
+        address: DANA.into(),
+    };
+    // From the form and as a search.
+    for when in [
+        When::All(vec![from_dana, Condition::Unread { is: true }]),
+        When::Search(format!("from:{DANA} is:unread")),
+    ] {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) = launched_with(&mut app, &[danas()]);
+        let _rules = Rules::new(&[(Tint::Red, when)]);
+        screen_reader_on(cx);
+        let mark = |unread: bool, cx: &mut gpui::VisualTestContext| {
+            nimbra.update(cx, |n, cx| n.put_unread(0, unread, cx));
+            redraw(cx);
+            said(cx)
+        };
+        assert_eq!(mark(true, cx), [Some(Tint::Red), None]);
+        assert_eq!(mark(false, cx), [None, None], "read");
+        assert_eq!(mark(true, cx), [Some(Tint::Red), None], "unread again");
+    }
+}
+
+#[test]
+fn mail_warned_about_as_a_scam_has_no_color() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[danas()]);
+    let _rules = Rules::new(&[(Tint::Green, about_domain("tinted.example.com"))]);
+    screen_reader_on(cx);
+    assert_eq!(said(cx), [Some(Tint::Green), None]);
+    // Its messages read, one has a program that passes for a document.
+    nimbra.update(cx, |n, _| {
+        let row = &mut n.mails[0].row;
+        row.loaded = true;
+        row.header.from.address = DANA.into();
+        row.header.attachments = vec![mail::Attachment {
+            message_id: "m1".into(),
+            attachment_id: "a1".into(),
+            name: "invoice.pdf.exe".into(),
+            mime: "application/octet-stream".into(),
+            size: 1,
+            rfc_message_id: None,
+        }];
+    });
+    redraw(cx);
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.scam_warned(&n.mails[0]));
+        assert!(!n.scam_warned(&n.mails[1]));
+    });
+    assert_eq!(said(cx), [None, None]);
+    // Nor does the form's preview show it as one it would color.
+    nimbra.update(cx, |n, cx| {
+        let id = color_rules_kept::read(|kept| kept.rules[0].id.clone()).unwrap();
+        n.open_rule_sheet(color_rule_sheet::Start::Edit(id), false, cx);
+    });
+    let shown = nimbra.read_with(cx, |n, _| n.rule_sheet.as_ref().unwrap().preview_texts());
+    assert!(shown.is_empty(), "{shown:?}");
+}
+
+#[test]
+fn rules_are_still_there_after_the_app_is_started_again() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, _nimbra, _cx) = launched_with(&mut app, &[danas()]);
+    let mut rules = ColorRules::default();
+    rules.add(Tint::Red, from(DANA));
+    rules.add(Tint::Teal, When::Search("is:unread".into()));
+    assert!(color_rules_kept::last_for_tests(&rules));
+}
+
+#[test]
+fn an_imported_backup_brings_its_color_rules() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[danas()]);
+    let _rules = Rules::new(&[(Tint::Red, from(DANA))]);
+    screen_reader_on(cx);
+    let bytes = nimbra.read_with(cx, |n, _| n.backup_file(&HashMap::new()).expect("exported"));
+    let file = nimbra_core::backup::Backup::read(&bytes).expect("a backup");
+    let read = || color_rules_kept::read(Clone::clone).expect("read");
+    let before = read();
+    let _rules = Rules::new(&[(Tint::Blue, from("raj@example.com"))]);
+    redraw(cx);
+    assert_eq!(said(cx), [None, Some(Tint::Blue)]);
+    nimbra.update(cx, |n, cx| n.import_backup(&file, cx));
+    cx.run_until_parked();
+    redraw(cx);
+    assert_eq!(read(), before);
+    assert_eq!(said(cx), [Some(Tint::Red), None]);
+}
+
+#[test]
 fn search_results_sent_and_done_are_tinted_too() {
     let fake = danas();
     let met = |from: &str, to: &str, sent: bool| mail::Met {
@@ -496,7 +588,7 @@ fn the_open_row_has_an_edge_while_a_color_rule_is_on() {
     let plain = theme(&nimbra, cx);
     let red = plain.tinted(Tint::Red).unwrap();
     let none = vec![vec![], vec![]];
-    let edge = |t: &Theme| vec![(1., t.violet.opacity(0.5))];
+    let edge = |t: &Theme| vec![(1., t.row_edge())];
 
     let (without, places) = open(1, cx);
     assert_eq!(without, none, "no rules");
@@ -998,7 +1090,7 @@ fn it_works_by_keyboard_and_screen_reader_and_escape_closes_it() {
     assert_eq!(focused(cx), radio(WITH_SUBJECT));
     // Tab goes through all of it and round, and back.
     let mut stops = Vec::new();
-    for _ in 0..5 {
+    for _ in 0..6 {
         cx.simulate_keystrokes("tab");
         stops.push(focused(cx));
     }
@@ -1008,11 +1100,20 @@ fn it_works_by_keyboard_and_screen_reader_and_escape_closes_it() {
         radio("red"),
         button("More options…"),
         button("Add rule"),
+        button("Close"),
         radio(WITH_SUBJECT),
     ];
     assert_eq!(stops, round);
-    cx.simulate_keystrokes("shift-tab");
+    cx.simulate_keystrokes("shift-tab shift-tab");
     assert_eq!(focused(cx), button("Add rule"));
+
+    // The X: nothing kept, the keys back on the row.
+    press_on(cx, "Button", "Close");
+    redraw(cx);
+    assert!(!sheet_open(&nimbra, cx));
+    assert_eq!(focused(cx), row);
+    assert_eq!(kept(), []);
+    open(cx);
 
     // Escape, and a click outside: nothing kept, the keys back on the row.
     cx.simulate_keystrokes("escape");
@@ -1202,7 +1303,140 @@ fn press_return(cx: &mut gpui::VisualTestContext) {
 }
 
 fn search_field(cx: &mut gpui::VisualTestContext) -> A11yNode {
-    A11yTree::of(cx).expect("TextInput", "Same syntax as search")
+    let tree = A11yTree::of(cx);
+    // While it offers what to type.
+    let offering = tree.find("EditableComboBox", SEARCH);
+    offering.unwrap_or_else(|| tree.expect("TextInput", SEARCH))
+}
+
+/// What is offered under the search text, and the one the arrows are on.
+fn offered(cx: &mut gpui::VisualTestContext) -> (Vec<String>, Option<String>) {
+    // Where the field is, is known once it was drawn.
+    redraw(cx);
+    redraw(cx);
+    let tree = A11yTree::of(cx);
+    let Some(list) = tree.find("ListBox", "Same syntax as search") else {
+        return (Vec::new(), None);
+    };
+    let tips = tree.descendants(&list);
+    let tips = tips.iter().filter(|n| n.role() == "ListBoxOption");
+    let name = |n: &A11yNode| n.label().unwrap_or_default().to_string();
+    let on = tips.clone().find(|n| n.selected() == Some(true)).map(name);
+    (tips.map(name).collect(), on)
+}
+
+/// "Add condition" lines up with the condition above it, on both sides and on one line, however
+/// long a language's words are and with the fields on one line or two.
+#[test]
+fn the_button_for_one_more_condition_is_as_wide_as_the_conditions() {
+    use crate::i18n::Language;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[danas()]);
+    let _rules = Rules::new(&[(Tint::Red, from("dana@example.com"))]);
+    screen_reader_on(cx);
+    for (language, w) in [
+        (Language::English, 1200.),
+        (Language::German, 1200.),
+        (Language::Hungarian, 1200.),
+        (Language::Greek, 1200.),
+        (Language::French, 440.),
+        (Language::Japanese, 1200.),
+    ] {
+        crate::i18n::set(language);
+        cx.simulate_resize(gpui::size(px(w), px(720.)));
+        redraw(cx);
+        edit(&nimbra, cx, 0);
+        let tree = A11yTree::of(cx);
+        let [left, top, right, bottom] = tree
+            .expect("Button", &t!("color-rules-add-condition"))
+            .bounds()
+            .expect("its place");
+        let group = tree.expect("Group", &t!("color-rules-condition-a11y", n = 1));
+        let fields: Vec<[f64; 4]> = tree
+            .descendants(&group)
+            .iter()
+            .filter(|n| n.role() == "ComboBox")
+            .map(|n| n.bounds().expect("its place"))
+            .collect();
+        let remove = tree
+            .expect("Button", &t!("color-rules-remove", n = 1))
+            .bounds()
+            .expect("its place");
+        let scale = cx.update(|window, _| f64::from(window.scale_factor()));
+        let case = format!("{language:?} {left} {right} {fields:?} {remove:?}");
+        assert!((left - fields[0][0]).abs() <= 1., "{case}");
+        assert!((right - remove[2]).abs() <= 1., "{case}");
+        assert!(bottom - top < 40. * scale, "{case}");
+        nimbra.update(cx, |n, cx| n.close_rule_sheet(cx));
+        redraw(cx);
+    }
+    crate::i18n::set(Language::English);
+}
+
+#[test]
+fn the_search_text_offers_what_to_type() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[danas()]);
+    let _rules = Rules::new(&[]);
+    screen_reader_on(cx);
+    open_editor(&nimbra, cx, super::color_rule_sheet::Start::New);
+    // Blank, it offers them all, the keys in the field.
+    press_on(cx, "RadioButton", SEARCH);
+    assert_eq!(focused(cx), ("EditableComboBox".into(), SEARCH.into()));
+    let (all, on) = offered(cx);
+    assert!(all.contains(&"is:unread".into()) && all.contains(&"from:".into()));
+    assert!(
+        !all.contains(&"has:note".into()),
+        "a rule can't match notes"
+    );
+    assert_eq!(on, None);
+    // Fewer as it is typed; the arrows go to one and Return puts it in the text.
+    cx.simulate_input("is:u");
+    assert_eq!(offered(cx), (vec!["is:unread".into()], None));
+    cx.simulate_keystrokes("down");
+    assert_eq!(offered(cx).1.as_deref(), Some("is:unread"));
+    cx.simulate_keystrokes("enter");
+    redraw(cx);
+    assert_eq!(search_field(cx).value(), Some("is:unread "));
+    assert_eq!(offered(cx), (all.clone(), None), "and one more");
+    assert!(can_save(cx), "the sheet is still open");
+    // A click does the same, and the keys stay in the field.
+    cx.simulate_input("sub");
+    offered(cx);
+    press_on(cx, "ListBoxOption", "subject:");
+    assert_eq!(search_field(cx).value(), Some("is:unread subject:"));
+    assert_eq!(focused(cx).1, SEARCH);
+    // Past a finished word ↓ asks for the next. Escape closes the list, then the sheet.
+    cx.simulate_input("tax");
+    assert!(offered(cx).0.is_empty());
+    cx.simulate_keystrokes("down");
+    assert_eq!(offered(cx), (all, None));
+    cx.simulate_keystrokes("escape");
+    assert!(offered(cx).0.is_empty());
+    assert!(can_save(cx));
+    // So does a click beside it, in the sheet or out of it, and one in the field opens it.
+    let sheet = cx.debug_bounds("rule-sheet").expect("the sheet");
+    let field = search_field(cx).bounds().unwrap();
+    let scale = cx.update(|window, _| f64::from(window.scale_factor()));
+    let middle = |a: f64, b: f64| px(((a + b) / 2. / scale) as f32);
+    let field = gpui::point(middle(field[0], field[2]), middle(field[1], field[3]));
+    let in_sheet = sheet.origin + gpui::point(px(6.), px(6.));
+    for beside in [in_sheet, gpui::point(px(3.), px(3.))] {
+        cx.simulate_click(field, gpui::Modifiers::none());
+        assert!(!offered(cx).0.is_empty());
+        cx.simulate_click(beside, gpui::Modifiers::none());
+        assert!(offered(cx).0.is_empty(), "{beside:?}");
+        assert!(can_save(cx), "the sheet stays");
+    }
+    cx.simulate_click(field, gpui::Modifiers::none());
+    cx.simulate_keystrokes("end");
+    // On none of them, Return saves.
+    cx.simulate_input(" a");
+    assert!(!offered(cx).0.is_empty());
+    cx.simulate_keystrokes("enter");
+    redraw(cx);
+    let saved = When::Search("is:unread subject:tax a".into());
+    assert_eq!(kept()[0].2, saved);
 }
 
 fn can_save(cx: &mut gpui::VisualTestContext) -> bool {
@@ -1319,7 +1553,14 @@ fn conditions_are_added_and_removed_and_a_blank_one_cannot_be_saved() {
         .collect();
     assert_eq!(
         fields,
-        ["Sender domain", "Sender", "Subject", "Label", "Attachment"]
+        [
+            "Sender domain",
+            "Sender",
+            "Subject",
+            "Label",
+            "Attachment",
+            "Status"
+        ]
     );
     // Escape closes the list alone.
     cx.simulate_keystrokes("escape");
@@ -1612,7 +1853,7 @@ fn each_caveat_is_said_under_the_field() {
     let tree = A11yTree::of(cx);
     let top = |n: &A11yNode| n.bounds().unwrap()[1];
     let note = tree.expect("Status", NEVER);
-    assert!(top(&note) > top(&tree.expect("TextInput", "Same syntax as search")));
+    assert!(top(&note) > top(&tree.expect("TextInput", SEARCH)));
     assert!(top(&note) < top(&tree.expect("RadioGroup", "Color")));
 }
 
@@ -1803,6 +2044,7 @@ fn every_field_is_named_and_reached_by_tab() {
     let stop = |role: &str, name: &str| (role.to_string(), name.to_string());
     let round = [
         stop("RadioButton", FORM),
+        stop("Button", "Close"),
         stop("ComboBox", FIELD),
         stop("ComboBox", MATCH),
         stop("TextInput", "Sender domain"),
@@ -1825,8 +2067,8 @@ fn every_field_is_named_and_reached_by_tab() {
         cx.simulate_resize(gpui::size(px(w), px(h)));
         redraw(cx);
         edit(&nimbra, cx, 0);
-        assert_eq!(focused(cx), round[3], "{zoom}: on the first value");
-        cx.simulate_keystrokes("shift-tab shift-tab shift-tab");
+        assert_eq!(focused(cx), round[4], "{zoom}: on the first value");
+        cx.simulate_keystrokes("shift-tab shift-tab shift-tab shift-tab");
         for (n, stop) in round.iter().chain(&round[..1]).enumerate() {
             assert_eq!(focused(cx), *stop, "{zoom} {n}");
             // It scrolls there for the next frame.
@@ -1885,11 +2127,11 @@ fn every_field_is_named_and_reached_by_tab() {
     cx.simulate_keystrokes("tab");
     redraw(cx);
     assert!(!listed(cx));
-    assert_eq!(focused(cx), round[3]);
-    cx.simulate_keystrokes("shift-tab shift-tab shift-tab right");
+    assert_eq!(focused(cx), round[4]);
+    cx.simulate_keystrokes("shift-tab shift-tab shift-tab shift-tab right");
     assert_eq!(focused(cx), stop("RadioButton", SEARCH));
-    cx.simulate_keystrokes("tab");
-    assert_eq!(focused(cx), stop("TextInput", "Same syntax as search"));
+    cx.simulate_keystrokes("tab tab");
+    assert_eq!(focused(cx), stop("TextInput", SEARCH));
 }
 
 #[test]
@@ -1949,8 +2191,15 @@ const MORE: &str = "More actions";
 const HINT: &str = "When several rules match, the highest one wins.";
 const NO_RULES: &str = "Give mail a background color by who sent it or what it is about.";
 
-/// Settings › Appearance in a window of its own, tall enough for all of it, a screen reader
-/// connected.
+/// Appearance's row that opens the page of the rules, pressed.
+fn open_rules_page(scx: &mut gpui::VisualTestContext) {
+    redraw(scx);
+    press_on(scx, "Button", RULES);
+    redraw(scx);
+}
+
+/// Settings › Appearance › Color rules in a window of its own, tall enough for all of it, a
+/// screen reader connected.
 fn settings_page(
     nimbra: &Entity<Nimbra>,
     cx: &mut gpui::VisualTestContext,
@@ -1965,7 +2214,7 @@ fn settings_page(
     let mut scx = gpui::VisualTestContext::from_window(settings.into(), &cx.cx);
     screen_reader_on(&mut scx);
     scx.simulate_resize(gpui::size(px(900.), px(4000.)));
-    redraw(&mut scx);
+    open_rules_page(&mut scx);
     scx
 }
 
@@ -2049,6 +2298,37 @@ const B: &str = "Subject contains “b”";
 const C: &str = "Subject contains “c”";
 
 #[test]
+fn the_arrows_on_a_grip_move_a_rule() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[danas()]);
+    let _rules = Rules::new(&[
+        (Tint::Red, When::Search("one".into())),
+        (Tint::Blue, When::Search("two".into())),
+        (Tint::Green, When::Search("three".into())),
+    ]);
+    let mut scx = settings_page(&nimbra, cx);
+    let scx = &mut scx;
+    let grip = t!("settings-drag-to-reorder");
+    let node = on_rule(scx, 0, "Button", &grip);
+    super::a11y_tests::a11y_action(scx, &node, gpui::AccessibleAction::Focus);
+    redraw(scx);
+    for (key, order) in [
+        ("up", ["one", "two", "three"]),
+        ("down", ["two", "one", "three"]),
+        ("down", ["two", "three", "one"]),
+        ("down", ["two", "three", "one"]),
+        ("up", ["two", "one", "three"]),
+    ] {
+        scx.simulate_keystrokes(key);
+        assert_eq!(listed_words(scx), order, "{key}");
+        // It keeps the keys, wherever it went.
+        let focused = A11yTree::of(scx).focused().expect("a focus");
+        assert_eq!(focused.label(), Some(&*grip));
+        assert_eq!(focused.description(), Some("one"));
+    }
+}
+
+#[test]
 fn rules_are_listed_in_order_in_words() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[danas()]);
@@ -2093,6 +2373,13 @@ fn rules_are_listed_in_order_in_words() {
             ]),
         ),
         (Tint::Blue, When::Search("from:linear.app is:unread".into())),
+        (
+            Tint::Pink,
+            When::All(vec![
+                Condition::Unread { is: true },
+                Condition::Unread { is: false },
+            ]),
+        ),
     ];
     let _rules = Rules::new(&rules);
     let mut scx = settings_page(&nimbra, cx);
@@ -2103,12 +2390,13 @@ fn rules_are_listed_in_order_in_words() {
         "Has an attachment, sender is not a@example.com, sender domain is not b.example.com, \
          subject does not contain “Re” and label is Long gone",
         "from:linear.app is:unread",
+        "Is unread and is read",
     ];
     assert_eq!(listed_words(scx), words);
     for (n, (row, _)) in listed(scx).iter().enumerate() {
         // Its place is how a move is heard, as a Space's card.
         assert_eq!(row.position_in_set(), Some(n as u64 + 1));
-        assert_eq!(row.size_of_set(), Some(4));
+        assert_eq!(row.size_of_set(), Some(5));
         assert_eq!(row.description(), Some(&*in_words(rules[n].0)));
         assert_eq!(
             on_rule(scx, n, "Switch", words[n]).toggled(),
@@ -2155,11 +2443,13 @@ fn a_rule_is_switched_edited_moved_and_deleted_by_keyboard() {
     let _rules = abc();
     let mut scx = settings_page(&nimbra, cx);
     let scx = &mut scx;
-    // Tab goes through each rule's controls in order, then New rule.
-    let edit = on_rule(scx, 0, "Button", EDIT);
-    super::a11y_tests::a11y_action(scx, &edit, gpui::AccessibleAction::Focus);
+    // Tab goes through each rule's controls in order, its grip first, then New rule.
+    let grip = &*t!("settings-drag-to-reorder");
+    let first = on_rule(scx, 0, "Button", grip);
+    super::a11y_tests::a11y_action(scx, &first, gpui::AccessibleAction::Focus);
     for words in [A, B, C] {
         for stop in [
+            stop_on("Button", grip, words),
             stop_on("Button", EDIT, words),
             stop_on("Switch", words, ""),
             stop_on("Button", MORE, words),
@@ -2216,7 +2506,7 @@ fn a_rule_is_switched_edited_moved_and_deleted_by_keyboard() {
     assert_eq!(menu_items(scx).len(), 3);
     scx.simulate_keystrokes("tab");
     assert!(menu_items(scx).is_empty());
-    assert_eq!(on(scx), stop_on("Button", EDIT, C));
+    assert_eq!(on(scx), stop_on("Button", grip, C));
 
     // Deleted, once it was asked: the keys go to the next, to the last, then to New rule.
     let ask = |scx: &mut gpui::VisualTestContext, place: usize| {
@@ -2348,7 +2638,7 @@ fn another_section_closes_the_question_and_the_menu() {
                 n.open_settings_on(Some(settings_window::Tab::Appearance), None, cx)
             });
             scx.simulate_resize(gpui::size(px(w), px(4000.)));
-            redraw(scx);
+            open_rules_page(scx);
             return_on(scx, 0, "Button", MORE);
             if question {
                 scx.simulate_keystrokes("up");
@@ -2369,7 +2659,7 @@ fn another_section_closes_the_question_and_the_menu() {
             nimbra.update(scx, |n, cx| {
                 n.open_settings_on(Some(settings_window::Tab::Appearance), None, cx)
             });
-            redraw(scx);
+            open_rules_page(scx);
             let tree = A11yTree::of(scx);
             let asked = tree.find("AlertDialog", "Delete this color rule?");
             assert!(asked.is_none(), "{w}: asks again");
@@ -2396,6 +2686,7 @@ fn the_form_is_titled_by_what_it_is_for() {
     };
     press_on(scx, "Button", NEW_RULE);
     assert_eq!(title(scx), "New color rule");
+    A11yTree::of(scx).expect("Button", "Close");
     scx.simulate_keystrokes("escape");
     return_on(scx, 0, "Button", EDIT);
     assert_eq!(title(scx), "Edit color rule");
@@ -2496,6 +2787,7 @@ fn new_rule_opens_the_full_editor_in_this_window() {
         stop("RadioButton", "red"),
         stop("Button", "Cancel"),
         stop("RadioButton", FORM),
+        stop("Button", "Close"),
         stop("ComboBox", FIELD),
         stop("ComboBox", MATCH),
         value.clone(),
@@ -2530,10 +2822,14 @@ fn new_rule_opens_the_full_editor_in_this_window() {
     assert!(!editor_shown(scx));
     assert_eq!(focused(scx), stop("Button", NEW_RULE));
     assert_eq!(kept(), []);
-    // Cancel, and Save.
-    press_return(scx);
-    press_on(scx, "Button", "Cancel");
-    assert_eq!(focused(scx), stop("Button", NEW_RULE));
+    // The X and Cancel, and Save.
+    for out in ["Close", "Cancel"] {
+        press_return(scx);
+        press_on(scx, "Button", out);
+        assert!(!editor_shown(scx), "{out}");
+        assert_eq!(focused(scx), stop("Button", NEW_RULE), "{out}");
+        assert_eq!(kept(), [], "{out}");
+    }
     press_return(scx);
     scx.simulate_input("tinted.example.com");
     press_on(scx, "Button", SAVE);
@@ -2668,7 +2964,7 @@ fn long_rules_leave_their_controls_in_view() {
             let [left, top, right, bottom] = row.bounds().unwrap();
             assert!(right <= f64::from(w * scale) + 1., "{zoom} {w}");
             let tall = (bottom - top) / f64::from(zoom * scale);
-            assert!(tall < 130., "{zoom} {w}: {n} is {tall} tall");
+            assert!(tall < 150., "{zoom} {w}: {n} is {tall} tall");
             for (role, name) in [("Button", EDIT), ("Switch", &*words), ("Button", MORE)] {
                 let [x0, y0, x1, y1] = on_rule(scx, n, role, name).bounds().unwrap();
                 assert!(
@@ -2679,6 +2975,43 @@ fn long_rules_leave_their_controls_in_view() {
         }
     }
     crate::ui::set_zoom(1.);
+}
+
+#[test]
+fn the_rules_are_a_page_under_appearance() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[danas()]);
+    let _rules = abc();
+    let mut settings = settings_page(&nimbra, cx);
+    let scx = &mut settings;
+    let row = ("Button".to_string(), RULES.to_string());
+    let on_page = |scx: &mut gpui::VisualTestContext| {
+        redraw(scx);
+        A11yTree::of(scx).find("Button", NEW_RULE).is_some()
+    };
+    // Escape goes back to Appearance and not out of Settings, the keys on the row.
+    assert!(on_page(scx));
+    A11yTree::of(scx).expect("Heading", RULES);
+    scx.simulate_keystrokes("escape");
+    assert!(!on_page(scx));
+    assert!(listed_words(scx).is_empty());
+    assert_eq!(focused(scx), row);
+    let tree = A11yTree::of(scx);
+    tree.expect("Heading", "Appearance");
+    assert_eq!(tree.expect("Button", RULES).value(), Some("3"));
+    // Return opens it, the keys on its way back, which Return takes.
+    press_return(scx);
+    assert!(on_page(scx));
+    assert_eq!(focused(scx), ("Button".into(), "Appearance".into()));
+    press_return(scx);
+    assert!(!on_page(scx));
+    assert_eq!(focused(scx), row);
+    // Appearance asked for again is Appearance, not the page left open.
+    press_return(scx);
+    nimbra.update(scx, |n, cx| {
+        n.open_settings_on(Some(settings_window::Tab::Appearance), None, cx)
+    });
+    assert!(!on_page(scx));
 }
 
 #[test]
@@ -2704,11 +3037,11 @@ fn settings_search_finds_it() {
         );
         scx.simulate_keystrokes("escape");
     }
-    // Its result goes to the list. Before the rules are read there is none to go to.
+    // Its result goes to the row that opens them. Before the rules are read there is none.
     scx.simulate_keystrokes("secondary-f");
     scx.simulate_input("highlight");
     scx.simulate_keystrokes("enter");
-    assert_eq!(focused(scx), ("Heading".into(), RULES.into()));
+    assert_eq!(focused(scx), ("Button".into(), RULES.into()));
     color_rules_kept::unread_for_tests();
     scx.simulate_keystrokes("secondary-f");
     scx.simulate_input("highlight");

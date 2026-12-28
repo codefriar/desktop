@@ -3,7 +3,8 @@
 
 use super::super::menus::{MENU_MARGIN, account_list};
 use super::super::settings_window::{
-    OptionState, list_field, list_field_width, list_left, list_place, list_size, option_row,
+    OptionState, label_width, list_field, list_field_width, list_left, list_place, list_size,
+    option_row,
 };
 use super::*;
 
@@ -13,16 +14,23 @@ use super::*;
 const LIST_W: f32 = 146.;
 const VALUE_W: f32 = 180.;
 /// A condition's controls: as tall as Settings' fields with a list.
-const FIELD_H: f32 = 30.;
+pub(super) const FIELD_H: f32 = 30.;
+/// The choice between the form and the search text, as Settings' segmented choices: an
+/// option's height and text size, the gap between them, and the room around them.
+const MODE_H: f32 = 22.;
+const MODE_TEXT: f32 = 12.5;
+const MODE_GAP: f32 = 2.;
+const MODE_PAD: f32 = 2.;
 
 impl Field {
     /// In the order they are offered.
-    pub(super) const ALL: [Field; 5] = [
+    pub(super) const ALL: [Field; 6] = [
         Field::Domain,
         Field::Sender,
         Field::Subject,
         Field::Label,
         Field::Attachment,
+        Field::Status,
     ];
 
     pub(super) fn name(self) -> SharedString {
@@ -32,6 +40,7 @@ impl Field {
             Field::Subject => t!("color-rules-field-subject"),
             Field::Label => t!("color-rules-field-label"),
             Field::Attachment => t!("color-rules-field-attachment"),
+            Field::Status => t!("color-rules-field-status"),
         }
     }
 
@@ -42,6 +51,8 @@ impl Field {
             (Field::Subject, false) => t!("color-rules-contains-not"),
             (Field::Attachment, true) => t!("color-rules-has"),
             (Field::Attachment, false) => t!("color-rules-has-none"),
+            (Field::Status, true) => t!("color-rules-unread"),
+            (Field::Status, false) => t!("color-rules-read"),
             (_, true) => t!("color-rules-is"),
             (_, false) => t!("color-rules-is-not"),
         }
@@ -57,45 +68,107 @@ fn columns(cx: &App) -> (f32, f32) {
 }
 
 impl Nimbra {
-    /// The form or the search text, with the choice between them.
+    /// The form or the search text.
     pub(super) fn rule_form_view(
         &self,
         t: &Theme,
         sheet: &RuleSheet,
         full: &Full,
         cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
+    ) -> AnyElement {
+        if full.by_search {
+            self.rule_search_view(t, sheet, full, cx)
+        } else {
+            self.rule_conditions_view(t, sheet, full, cx)
+        }
+    }
+
+    /// The choice between the two, a segmented control as Settings' (`choice_named`): the
+    /// highlight slides to the one picked.
+    pub(super) fn rule_modes(
+        &self,
+        t: &Theme,
+        sheet: &RuleSheet,
+        full: &Full,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let modes = [t!("color-rules-form"), t!("color-rules-search")];
-        let chips: Vec<_> = modes
-            .into_iter()
-            .enumerate()
-            .map(|(n, words)| {
-                let by_search = n == 1;
-                let picked = by_search == full.by_search;
-                let stop = sheet.stops.get(Stop::Mode.id(), cx);
-                rule_chip(t, ("rule-sheet-mode", n), words, (n, 2), picked, stop).on_click(
-                    cx.listener(move |this, _, window, cx| {
-                        this.rule_sheet_mode(by_search, cx);
-                        this.rule_sheet_focus(Stop::Mode, window, cx);
-                    }),
-                )
-            })
-            .collect();
-        let mode = div()
+        let widths = [0, 1].map(|n| (label_width(cx, &modes[n], MODE_TEXT) + 22.).ceil());
+        let spots = [(0., widths[0]), (widths[0] + MODE_GAP, widths[1])];
+        let now = usize::from(full.by_search);
+        let pill = div()
+            .absolute()
+            .top(dp(MODE_PAD))
+            .h(dp(MODE_H))
+            .rounded(dp(6.))
+            .bg(t.raised)
+            .border_1()
+            .border_color(t.border_strong)
+            .shadow(vec![shadow(
+                c(0x000000, if t.dark { 0.25 } else { 0.08 }),
+                1.,
+                3.,
+                0.,
+            )]);
+        let pill = crate::ui::sliding_pill(
+            pill,
+            ("rule-sheet-mode-pill", now),
+            MODE_PAD,
+            spots[1 - now],
+            spots[now],
+            full.switched,
+        );
+        let hover = t.hover;
+        let options = modes.into_iter().enumerate().map(|(n, words)| {
+            let picked = n == now;
+            div()
+                .id(("rule-sheet-mode", n))
+                .role(gpui::Role::RadioButton)
+                .aria_label(words.clone())
+                .aria_toggled(toggled(picked))
+                .aria_position_in_set(n + 1)
+                .aria_size_of_set(2)
+                .when(picked, |d| {
+                    d.stop(sheet.stops.get(Stop::Mode.id(), cx).round(6.), t)
+                })
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .w(dp(widths[n]))
+                .h(dp(MODE_H))
+                .rounded(dp(6.))
+                .cursor_pointer()
+                .text_size(dp(MODE_TEXT))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(if picked { t.text } else { t.text2 })
+                .when(!picked, |d| d.hover(move |s| s.bg(hover)))
+                .child(words)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.rule_sheet_mode(n == 1, cx);
+                    // On to typing.
+                    let to = if n == 1 { Stop::Search } else { Stop::Mode };
+                    this.rule_sheet_focus(to, window, cx);
+                }))
+        });
+        let options: Vec<_> = options.collect();
+        div()
             .id("rule-sheet-modes")
             .role(gpui::Role::RadioGroup)
             .aria_label(t!("color-rules-how-a11y"))
             .map(|d| self.rule_sheet_keys(d, Stop::Mode, cx))
+            .relative()
             .flex()
-            .flex_wrap()
-            .gap(dp(6.))
-            .children(chips);
-        let what = if full.by_search {
-            self.rule_search_view(t, sheet, full, cx)
-        } else {
-            self.rule_conditions_view(t, sheet, full, cx)
-        };
-        vec![mode.into_any_element(), what]
+            .flex_none()
+            .gap(dp(MODE_GAP))
+            .p(dp(MODE_PAD))
+            .rounded(dp(8.))
+            .bg(t.hover)
+            .border_1()
+            .border_color(t.border)
+            .child(pill)
+            .children(options)
+            .into_any_element()
     }
 
     /// The search text, and under it what it cannot do as a rule.
@@ -109,9 +182,10 @@ impl Nimbra {
         let text = full.search.read(cx).text();
         let blank = text.trim().is_empty();
         let mut notes = Vec::new();
+        let mut wrong = None;
         match &full.caveats {
             _ if blank => {}
-            None => notes.push(t!("color-rules-search-unread")),
+            None => wrong = Some(t!("color-rules-search-unread")),
             // It colours nothing: there is no more to say of what it does colour.
             Some(caveats) if caveats.never => notes.push(t!("color-rules-search-never")),
             Some(caveats) => {
@@ -133,9 +207,21 @@ impl Nimbra {
             .child(meta(t!("color-rules-same-syntax"), t.text3))
             .child(
                 div()
+                    .relative()
                     .font_family(crate::theme::MONO)
-                    .child(self.rule_sheet_input(t, sheet, Stop::Search, &full.search, 36., cx)),
+                    // A press in it offers what to type again.
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _, _, cx| {
+                            this.rule_tips_set(Some(Tips::asked()), cx);
+                            // Anywhere else in the sheet closes them.
+                            cx.stop_propagation();
+                        }),
+                    )
+                    .child(self.rule_sheet_input(t, sheet, Stop::Search, &full.search, 36., cx))
+                    .child(note_place(full.search_place.clone())),
             )
+            .children(wrong.map(|words| rule_error("rule-search-wrong", words, t)))
             .children(
                 notes
                     .into_iter()
@@ -160,26 +246,34 @@ impl Nimbra {
             .enumerate()
             .map(|(n, line)| self.rule_line_view(t, sheet, full, (n + 1, line), columns, cx))
             .collect();
-        let add = button(
-            t,
-            ButtonKind::Secondary,
-            &t!("color-rules-add-condition"),
-            None,
-        )
-        .id("rule-sheet-add-condition")
-        .a11y_button(t!("color-rules-add-condition"))
-        .map(|d| self.rule_sheet_keys(d, Stop::AddCondition, cx))
-        .stop(sheet.stops.get(Stop::AddCondition.id(), cx).round(9.), t)
-        .press_soft()
-        .on_click(cx.listener(|this, _, window, cx| {
-            this.rule_sheet_add_condition(window, cx);
-        }));
+        let words = t!("color-rules-add-condition");
+        let add = button(t, ButtonKind::Secondary, &words, None)
+            // Its glyph, the last child, goes first.
+            .flex_row_reverse()
+            .flex_1()
+            .justify_center()
+            .child(icon("plus", 14., t.text))
+            .id("rule-sheet-add-condition")
+            .a11y_button(words)
+            .map(|d| self.rule_sheet_keys(d, Stop::AddCondition, cx))
+            .stop(sheet.stops.get(Stop::AddCondition.id(), cx).round(9.), t)
+            .press_soft()
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.rule_sheet_add_condition(window, cx);
+            }));
+        // As wide as the conditions above it, whatever its words are in each language.
+        let add = div().w_full().flex().child(add);
         div()
             .flex()
             .flex_col()
             .items_start()
             .gap(dp(8.))
-            .child(meta(t!("color-rules-all"), t.text3))
+            .child(
+                meta(t!("color-rules-all"), t.text3)
+                    .id("rule-sheet-all")
+                    .role(gpui::Role::Label)
+                    .aria_label(t!("color-rules-all")),
+            )
             .children(lines)
             .child(add)
             .into_any_element()
@@ -217,7 +311,7 @@ impl Nimbra {
         );
         let stop = Stop::Value(id);
         let value = match line.field {
-            Field::Attachment => None,
+            field if !field.has_value() => None,
             Field::Label => {
                 let chosen = (!line.label.is_empty()).then(|| line.label.clone().into());
                 let name = line.field.name();
@@ -225,7 +319,11 @@ impl Nimbra {
             }
             _ => Some(self.rule_sheet_input(t, sheet, stop, &line.text, FIELD_H, cx)),
         };
-        let remove = crate::ui::icon_button(t, "minus")
+        // Framed as the fields beside it: the row ends where the button under it does.
+        let remove = crate::ui::icon_button(t, "trash")
+            .bg(t.hover)
+            .border_1()
+            .border_color(t.border)
             .id(Stop::Remove(id).id())
             .role(gpui::Role::Button)
             .labelled_tip(t.dark, t!("color-rules-remove", n = n), "")
@@ -271,7 +369,7 @@ impl Nimbra {
                             .child(remove),
                     ),
             )
-            .children(wrong.map(|words| rule_note(("rule-sheet-wrong", id), words, t)))
+            .children(wrong.map(|words| rule_error(("rule-sheet-wrong", id), words, t)))
             .into_any_element()
     }
 

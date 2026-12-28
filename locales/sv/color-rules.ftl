@@ -56,7 +56,7 @@ color-rules-all = Uppfyller alla dessa
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = Villkor { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# five below it, the second "is" or "is not" and so on.
+# six below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = Vad som kontrolleras
 color-rules-match-a11y = Hur det ska stämma
 # What a condition looks at. The domain is what is after the @ in the sender's address.
@@ -65,6 +65,8 @@ color-rules-field-sender = Avsändare
 color-rules-field-subject = Ämne
 color-rules-field-label = Etikett
 color-rules-field-attachment = Bilaga
+# Whether the mail is unread or read.
+color-rules-field-status = Status
 # How a condition matches. The first two come between "Sender domain", "Sender" or "Label"
 # and what was typed or chosen: "Sender domain is example.com".
 color-rules-is = är
@@ -75,6 +77,9 @@ color-rules-contains-not = innehåller inte
 # After "Attachment": the mail has one, or has none.
 color-rules-has = finns
 color-rules-has-none = finns inte
+# After "Status": the mail is unread, or is read.
+color-rules-unread = oläst
+color-rules-read = läst
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = namn@example.com
@@ -180,6 +185,17 @@ color-rules-words-attachment-not =
     { $place ->
         [first] Har ingen bilaga
        *[later] har ingen bilaga
+    }
+# The mail is unread, or is read.
+color-rules-words-unread =
+    { $place ->
+        [first] Är oläst
+       *[later] är oläst
+    }
+color-rules-words-read =
+    { $place ->
+        [first] Är läst
+       *[later] är läst
     }
 # Several conditions, which mail has to meet all of: { $rest } is all but the last, joined by
 # the separator below ("a, b and c").
