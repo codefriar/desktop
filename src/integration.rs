@@ -112,6 +112,8 @@ pub enum Event {
     Notes,
     /// The colour rules were read, or changed (`color_rules_kept`).
     ColorRules,
+    /// The stars' colours were read, or moved with their conversations (`star_colors`).
+    StarColors,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

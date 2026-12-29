@@ -3229,6 +3229,7 @@ impl Nimbra {
         } else {
             ("mail-dot", "actions-menu-mark-unread")
         };
+        let one = self.one_target().and_then(|row| self.mails.get(row));
         let star = if starred {
             "reading-remove-star"
         } else {
@@ -3250,9 +3251,17 @@ impl Nimbra {
             )
         })
         .child(
-            icon_button(t, if starred { "star-fill" } else { "star" })
+            self.star_button(t, starred, one)
                 .id("star")
                 .accessibility_id("reader-star")
+                .relative()
+                .child(menus::anchor_for(&self.menu_anchors, Menu::StarColor))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(|this, _, window, cx| {
+                        this.toggle_menu(Menu::StarColor, window, cx)
+                    }),
+                )
                 .press(t)
                 .role(gpui::Role::Button)
                 .labelled_tip(

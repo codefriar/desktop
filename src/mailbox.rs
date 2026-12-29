@@ -2372,6 +2372,7 @@ impl Nimbra {
                             },
                         };
                         crate::notes::follow(&*client, &noted);
+                        crate::star_colors::follow(&*client, &noted);
                         looked
                     })
                     .await
@@ -2707,6 +2708,7 @@ impl Nimbra {
                 },
             };
             crate::notes::follow(&*client, &account);
+            crate::star_colors::follow(&*client, &account);
             // Its labels as its store last kept them, when not listed this
             // session (`read_labels`).
             let labels = labels.filter(|l| !l.is_empty()).unwrap_or_else(|| {
@@ -3001,6 +3003,7 @@ impl Nimbra {
                     )
                 })?;
                 crate::notes::follow(&*client, &noted);
+                crate::star_colors::follow(&*client, &noted);
                 if let Some((account, asks)) = &notes
                     && matches!(asks, crate::notes::Asks::Also(_))
                 {

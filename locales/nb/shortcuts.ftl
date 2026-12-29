@@ -35,6 +35,8 @@ shortcuts-action-unread-only = Bare uleste, eller alle
 shortcuts-action-mark-done = Marker som ferdig
 shortcuts-action-mark-unread = Lest eller ulest
 shortcuts-action-toggle-star = Stjernemerk
+# The menu of colors a star can have, and a filter's choice of one.
+shortcuts-action-star-color = Stjernefarge
 shortcuts-action-snooze = Slumre
 shortcuts-action-move-to = Flytt til
 shortcuts-action-label = Legg til en etikett

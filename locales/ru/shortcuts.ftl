@@ -35,6 +35,8 @@ shortcuts-action-unread-only = Только непрочитанные или в
 shortcuts-action-mark-done = Отметить готовым
 shortcuts-action-mark-unread = Прочитано или нет
 shortcuts-action-toggle-star = Пометить
+# The menu of colors a star can have, and a filter's choice of one.
+shortcuts-action-star-color = Цвет звёздочки
 shortcuts-action-snooze = Отложить
 shortcuts-action-move-to = Переместить
 shortcuts-action-label = Добавить ярлык

@@ -35,6 +35,8 @@ shortcuts-action-unread-only = Jen nepřečtené, nebo vše
 shortcuts-action-mark-done = Označit jako hotové
 shortcuts-action-mark-unread = Přečtené nebo nepřečtené
 shortcuts-action-toggle-star = Hvězdička
+# The menu of colors a star can have, and a filter's choice of one.
+shortcuts-action-star-color = Barva hvězdičky
 shortcuts-action-snooze = Odložit
 shortcuts-action-move-to = Přesunout do
 shortcuts-action-label = Přidat štítek

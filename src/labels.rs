@@ -3026,6 +3026,22 @@ impl Nimbra {
             .collect()
     }
 
+    /// Star color's ticks: for each colour, whether the threads it is for have a star in it.
+    pub(super) fn star_ticks(&self) -> Vec<super::menus::Tick> {
+        let rows = self.menu_rows().unwrap_or_default();
+        let has = |row: &usize, color| {
+            let mail = &self.mails[*row];
+            mail.starred && self.star_color(mail) == color
+        };
+        nimbra_core::star_colors::StarColor::ALL
+            .into_iter()
+            .map(|color| {
+                let on = rows.iter().filter(|row| has(row, color)).count();
+                super::menus::Tick::of(on, rows.len())
+            })
+            .collect()
+    }
+
     /// Label's label `index`, picked: on every thread the menu is for, or off them all when
     /// each has it already. The menu stays open, with these ticks. None when the label or
     /// the threads are gone (`menu_choice` says so).
@@ -3034,6 +3050,10 @@ impl Nimbra {
         index: usize,
         cx: &mut Context<Self>,
     ) -> Option<Vec<super::menus::Tick>> {
+        // A star's colour is picked, and its menu closes.
+        if self.menu == Some(Menu::StarColor) || self.sub_menu() == Some(Menu::StarColor) {
+            return None;
+        }
         let id = self.menu_labels.get(index)?.id.clone();
         let rows = self.menu_rows()?;
         let account = self.account_of(&self.mails[rows[0]]).to_string();

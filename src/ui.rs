@@ -723,6 +723,11 @@ pub fn icon_button_nudged(t: &Theme, name: &str, dx: f32, dy: f32) -> Div {
     )
 }
 
+/// `icon_button` with its glyph in a colour of its own (a star's).
+pub fn icon_button_in(t: &Theme, name: &str, color: Hsla) -> Div {
+    icon_button_of(t, icon(name, 16., color))
+}
+
 /// `icon_button` for the end of a line of small text.
 pub fn icon_button_small(t: &Theme, name: &str) -> Div {
     icon_button_of(t, icon(name, 14., t.text3)).size(dp(26.))

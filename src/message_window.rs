@@ -878,9 +878,19 @@ impl Render for MessageWindow {
                     }))
             })
             .child(
-                icon_button(&t, if m.starred { "star-fill" } else { "star" })
+                (self.owner.read(cx).star_button(&t, m.starred, Some(&m)))
                     .id("message-window-star")
                     .accessibility_id("message-window-star")
+                    .relative()
+                    .child(menus::anchor_for(&anchors, Menu::StarColor))
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(|this, _, window, cx| {
+                            this.on_thread(window, cx, |n, window, cx| {
+                                n.toggle_menu(Menu::StarColor, window, cx)
+                            })
+                        }),
+                    )
                     .aria_toggled(if m.starred {
                         gpui::Toggled::True
                     } else {

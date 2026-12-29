@@ -98,7 +98,7 @@ Accounts are named by their email address.
 | `label_threads`    | Triage | Adds one of the account's labels to threads, or removes it ([Labels](#labels)). |
 | `snooze_threads`   | Triage | Snoozes threads until a time, or one of Nimbra's own (`tomorrow_morning`…), or cancels their snooze and puts them back in the inbox. |
 | `set_note`         | Triage | Writes your private note on a conversation, or removes it.      |
-| `create_filter`    | Triage | Makes a filter for new mail from now on: archive, mark read, star, add a label, move to a folder, or trash. Asks you first. |
+| `create_filter`    | Triage | Makes a filter for new mail from now on: archive, mark read, star (in a color), add a label, move to a folder, or trash. Asks you first. |
 | `delete_filter`    | Triage | Deletes one of the account's filters. Asks you first.           |
 | `set_sender_category` | Triage | Puts a sender's mail in an inbox category from now on, or back to automatic. On a Gmail account, only with **Sort on Gmail too** turned on. |
 | `create_draft`     | Drafts | A new message, reply, reply-all or forward, as the composer makes it, with files ([Files](#files)). |

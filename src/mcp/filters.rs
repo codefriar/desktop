@@ -12,6 +12,7 @@ use super::access::{Level, Outcome};
 use super::tools::{Tools, blocking, date, within_limit};
 use super::{FilterAsked, ask_filter, text};
 use nimbra_core::filters::{self, Filter};
+use nimbra_core::star_colors::StarColor;
 use nimbra_core::store::Store;
 
 #[derive(Deserialize, JsonSchema)]
@@ -38,6 +39,9 @@ pub struct FilterOut {
     pub mark_read: bool,
     #[serde(default)]
     pub star: bool,
+    /// The star's color, kept on this computer; none for the usual yellow.
+    #[serde(default)]
+    pub star_color: Option<String>,
     /// Label ids (list_mailboxes) to add, where a message can have several.
     #[serde(default)]
     pub label_ids: Vec<String>,
@@ -62,6 +66,9 @@ pub struct CreateFilterIn {
     pub mark_read: bool,
     #[serde(default)]
     pub star: bool,
+    /// With star, its color: red, orange, yellow, green, teal, blue, purple or pink.
+    #[serde(default)]
+    pub star_color: Option<String>,
     #[serde(default)]
     pub label_ids: Vec<String>,
     #[serde(default)]
@@ -90,6 +97,7 @@ fn out(filter: Filter) -> FilterOut {
         archive: filter.archive,
         mark_read: filter.read,
         star: filter.star,
+        star_color: filter.star_color.map(|color| color.name().into()),
         label_ids: filter.labels,
         move_to_id: filter.move_to,
         trash: filter.trash,
@@ -159,12 +167,19 @@ impl Tools {
                     .as_ref()
                     .is_some_and(|s| s.is_gmail());
             suits(folders, &input.label_ids, input.move_to_id.as_deref())?;
+            let star_color = match &input.star_color {
+                Some(name) => Some(StarColor::from_name(name).ok_or(
+                    "star_color is red, orange, yellow, green, teal, blue, purple or pink",
+                )?),
+                None => None,
+            };
             let filter = Filter {
                 // Nothing in it that the user would not see when asked.
                 query: text::clean(&input.query),
                 archive: input.archive,
                 read: input.mark_read,
                 star: input.star,
+                star_color,
                 labels: input.label_ids,
                 move_to: input.move_to_id,
                 trash: input.trash,

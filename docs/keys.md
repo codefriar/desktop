@@ -40,6 +40,7 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `L` | Add a label: the tag button's menu (Gmail, JMAP and Proton Mail Bridge, where mail has labels beside its folders) |
 | `N` | Add a private note to the conversation, or edit it (in its own window too) |
 | `S` | Star or unstar |
+| No key | **Star color** stars the open conversation, or the picked ones, in one of eight colors. It is in `⌘K`, the conversation's right-click menu and a right-click on the star over it, and can be given a key |
 | `U` | Mark the open thread as unread, or read again |
 | `⌫`, `⌦` or `⌘⌫` | Move to trash |
 | `!` | Report spam: moves the thread to Spam (Junk on Outlook and most mail servers) and opens the next one. In Spam, `!` moves it back to the inbox |

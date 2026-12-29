@@ -35,6 +35,8 @@ shortcuts-action-unread-only = 未読のみ/すべて
 shortcuts-action-mark-done = 完了にする
 shortcuts-action-mark-unread = 既読/未読
 shortcuts-action-toggle-star = スター
+# The menu of colors a star can have, and a filter's choice of one.
+shortcuts-action-star-color = スターの色
 shortcuts-action-snooze = スヌーズ
 shortcuts-action-move-to = 移動
 shortcuts-action-label = ラベルを追加

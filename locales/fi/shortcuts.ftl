@@ -35,6 +35,8 @@ shortcuts-action-unread-only = Vain lukemattomat tai kaikki
 shortcuts-action-mark-done = Merkitse valmiiksi
 shortcuts-action-mark-unread = Luettu tai lukematon
 shortcuts-action-toggle-star = Tähti
+# The menu of colors a star can have, and a filter's choice of one.
+shortcuts-action-star-color = Tähden väri
 shortcuts-action-snooze = Torkuta
 shortcuts-action-move-to = Siirrä
 shortcuts-action-label = Lisää tunniste

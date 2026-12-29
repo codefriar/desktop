@@ -35,6 +35,8 @@ shortcuts-action-unread-only = Tylko nieprzeczytane lub wszystkie
 shortcuts-action-mark-done = Oznacz jako gotowe
 shortcuts-action-mark-unread = Przeczytane lub nie
 shortcuts-action-toggle-star = Gwiazdka
+# The menu of colors a star can have, and a filter's choice of one.
+shortcuts-action-star-color = Kolor gwiazdki
 shortcuts-action-snooze = Odłóż
 shortcuts-action-move-to = Przenieś do
 shortcuts-action-label = Dodaj etykietę

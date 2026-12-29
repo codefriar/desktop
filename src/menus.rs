@@ -2,6 +2,7 @@
 //! so it can lie over the email, which is a native view above everything GPUI draws.
 
 use super::*;
+use crate::star_colors::{self, StarColor};
 
 #[path = "notices.rs"]
 mod notices;
@@ -98,6 +99,8 @@ pub(super) enum RowAction {
     MarkUnread,
     Star,
     Unstar,
+    /// Opens the star's colours beside the menu, as Move to and Labels are.
+    StarColor,
     Done,
     MoveToInbox,
     Trash,
@@ -130,6 +133,7 @@ impl RowAction {
             RowAction::MarkUnread => ("mail-dot", t!("actions-menu-mark-unread")),
             RowAction::Star => ("star", t!("actions-menu-star")),
             RowAction::Unstar => ("star-minus", t!("actions-menu-unstar")),
+            RowAction::StarColor => ("star-fill", t!("shortcuts-action-star-color")),
             RowAction::Done => ("done", t!("actions-menu-mark-done")),
             RowAction::MoveToInbox => ("inbox", t!("actions-menu-move-to-inbox")),
             RowAction::Trash => ("trash", t!("actions-menu-move-to-trash")),
@@ -156,6 +160,7 @@ impl RowAction {
             RowAction::MoveTo => Some(Menu::MoveTo),
             RowAction::Label => Some(Menu::Labels),
             RowAction::Quick => Some(Menu::Quick),
+            RowAction::StarColor => Some(Menu::StarColor),
             _ => None,
         }
     }
@@ -165,6 +170,7 @@ impl RowAction {
         let id = match self {
             RowAction::MarkRead | RowAction::MarkUnread => "mark-unread",
             RowAction::Star | RowAction::Unstar => "toggle-star",
+            RowAction::StarColor => "star-color",
             RowAction::Done => "mark-done",
             RowAction::Trash | RowAction::DiscardDraft => "trash",
             RowAction::ReportSpam => "report-spam",
@@ -199,6 +205,7 @@ impl Menu {
             Menu::From => t!("compose-from"),
             Menu::MoveTo => t!("reading-move-to"),
             Menu::Quick => t!("settings-quick-actions"),
+            Menu::StarColor => t!("shortcuts-action-star-color"),
             Menu::Label(_) | Menu::EveryLabel(_) => t!("actions-menu-label-a11y"),
             Menu::Row(_) => t!("actions-menu-conversation-a11y"),
             Menu::Mailbox(_) | Menu::Subscriptions | Menu::Hidden(_) => {
@@ -243,6 +250,8 @@ pub(super) enum Menu {
     MoveTo,
     /// The quick actions, for the open or picked threads, then their settings.
     Quick,
+    /// The colours a star can have, for the open or picked threads.
+    StarColor,
     /// Edit a label, make one inside it (Gmail's), or delete it (right-click in the
     /// sidebar), by index.
     Label(usize),
@@ -3127,7 +3136,7 @@ impl Nimbra {
         if self.in_scheduled()
             && matches!(
                 menu,
-                Menu::Labels | Menu::MoveTo | Menu::More | Menu::Message(_)
+                Menu::Labels | Menu::MoveTo | Menu::StarColor | Menu::More | Menu::Message(_)
             )
         {
             return;
@@ -3165,9 +3174,12 @@ impl Nimbra {
         }
         self.menu_for = match menu {
             Menu::Row(index) => Some(self.meant_for(&self.row_menu_rows(index))),
-            Menu::Labels | Menu::MoveTo | Menu::Quick | Menu::More | Menu::Message(_) => {
-                Some(self.meant_for(&self.targets()))
-            }
+            Menu::Labels
+            | Menu::MoveTo
+            | Menu::Quick
+            | Menu::StarColor
+            | Menu::More
+            | Menu::Message(_) => Some(self.meant_for(&self.targets())),
             _ => None,
         };
         self.menu_message = match menu {
@@ -3293,6 +3305,13 @@ impl Nimbra {
                 let actions = actions.into_iter().map(|a| ("zap", a.name.into(), t.text2));
                 let edit = ("settings", t!("quick-menu-edit"), t.text2);
                 actions.chain([edit]).collect()
+            }
+            Menu::StarColor => {
+                let colors = StarColor::ALL.into_iter().map(|color| {
+                    let name = crate::i18n::capitalized(&star_colors::name(color));
+                    ("star-fill", name.into(), star_colors::hue(&t, color))
+                });
+                colors.collect()
             }
             // Drawn from `accounts` below, with their photos.
             Menu::From => Vec::new(),
@@ -3525,6 +3544,9 @@ impl Nimbra {
                 } else {
                     RowAction::Star
                 });
+                if !self.in_scheduled() {
+                    actions.push(RowAction::StarColor);
+                }
                 if archivable && !self.in_drafts() {
                     actions.push(RowAction::Done);
                 }
@@ -3710,6 +3732,8 @@ impl Nimbra {
         // Label ticks the labels the threads already have.
         let ticks = if menu == Menu::Labels && picking.is_some() {
             self.label_ticks()
+        } else if menu == Menu::StarColor {
+            self.star_ticks()
         } else {
             Vec::new()
         };
@@ -3823,10 +3847,12 @@ impl Nimbra {
             // Under its button, wherever the toolbar has it: Label and Move to start at the
             // button's left edge, ⋯ (at the far right) ends at its right one.
             // Opened from a row's menu, where that was (below).
-            Menu::Labels | Menu::MoveTo | Menu::Quick if beside.is_none() => match anchored {
-                Some((left, bottom, _)) => (left, bottom + 4.),
-                None => (pane_left + 150., 50.),
-            },
+            Menu::Labels | Menu::MoveTo | Menu::Quick | Menu::StarColor if beside.is_none() => {
+                match anchored {
+                    Some((left, bottom, _)) => (left, bottom + 4.),
+                    None => (pane_left + 150., 50.),
+                }
+            }
             // Under Files' chips, from their left edge.
             Menu::FileKinds | Menu::FileSenders => match anchored {
                 Some((left, bottom, _)) => (left, bottom + 4.),
@@ -3881,6 +3907,7 @@ impl Nimbra {
             | Menu::Labels
             | Menu::MoveTo
             | Menu::Quick
+            | Menu::StarColor
             | Menu::Label(_)
             | Menu::EveryLabel(_)
             | Menu::Mailbox(_)
@@ -3924,6 +3951,7 @@ impl Nimbra {
             Menu::Labels
                 | Menu::MoveTo
                 | Menu::Quick
+                | Menu::StarColor
                 | Menu::More
                 | Menu::Message(_)
                 | Menu::Queue
@@ -4902,8 +4930,10 @@ impl Nimbra {
         // alone acts as itself, as the menu's other actions do, leaving what is open and
         // picked as it is (`aside`). New label is made in a sheet, after this: for it the
         // row becomes the open one, as a drag's does.
-        if matches!(menu, Menu::Labels | Menu::MoveTo | Menu::Quick)
-            && std::mem::take(&mut self.row_picker)
+        if matches!(
+            menu,
+            Menu::Labels | Menu::MoveTo | Menu::Quick | Menu::StarColor
+        ) && std::mem::take(&mut self.row_picker)
         {
             let threads = meant.as_ref().map_or(&[][..], |m| &m.threads[..]);
             let rows: Vec<usize> = threads
@@ -4939,7 +4969,12 @@ impl Nimbra {
     ) {
         if matches!(
             menu,
-            Menu::Labels | Menu::MoveTo | Menu::Quick | Menu::More | Menu::Message(_)
+            Menu::Labels
+                | Menu::MoveTo
+                | Menu::Quick
+                | Menu::StarColor
+                | Menu::More
+                | Menu::Message(_)
         ) && !self.still_meant(&meant, cx)
         {
             return;
@@ -4988,6 +5023,11 @@ impl Nimbra {
             (Menu::Quick, index) => {
                 if let Some(id) = self.menu_quick.get(index).cloned() {
                     self.run_quick_action(&id, cx);
+                }
+            }
+            (Menu::StarColor, index) => {
+                if let Some(color) = StarColor::ALL.get(index) {
+                    self.star_in(*color, cx);
                 }
             }
             (Menu::Hidden(section), index) => {
@@ -5354,6 +5394,7 @@ impl Nimbra {
             | RowAction::Find(_)
             | RowAction::MoveTo
             | RowAction::Label
+            | RowAction::StarColor
             | RowAction::Quick => {}
         }
     }
@@ -5400,7 +5441,7 @@ impl Nimbra {
             RowAction::Color => self.color_mail(row, Some(self.menu_at), cx),
             RowAction::Note(_) => self.edit_note(row, cx),
             // Opened from `menu_choice`.
-            RowAction::MoveTo | RowAction::Label | RowAction::Quick => {}
+            RowAction::MoveTo | RowAction::Label | RowAction::Quick | RowAction::StarColor => {}
         }
         cx.notify();
     }
@@ -6187,6 +6228,7 @@ impl Nimbra {
             Menu::Row(_)
             | Menu::MoveTo
             | Menu::Quick
+            | Menu::StarColor
             | Menu::Label(_)
             | Menu::EveryLabel(_)
             | Menu::From

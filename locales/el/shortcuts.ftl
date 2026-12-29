@@ -35,6 +35,8 @@ shortcuts-action-unread-only = Μόνο μη αναγνωσμένα ή όλα
 shortcuts-action-mark-done = Ολοκλήρωση
 shortcuts-action-mark-unread = Αναγνωσμένο ή μη
 shortcuts-action-toggle-star = Αστέρι
+# The menu of colors a star can have, and a filter's choice of one.
+shortcuts-action-star-color = Χρώμα αστεριού
 shortcuts-action-snooze = Αναβολή
 shortcuts-action-move-to = Μετακίνηση σε
 shortcuts-action-label = Προσθήκη ετικέτας

@@ -4,6 +4,7 @@
 use super::finder::{found_preview, lit};
 use super::*;
 use crate::list_look::{Density, Separation, ZeroLook};
+use crate::star_colors;
 use crate::when::Age;
 use nimbra_core::settings::RowButton;
 use std::rc::Rc;
@@ -1746,7 +1747,10 @@ impl Nimbra {
                             })
                             // Filled, like the reader's star. Centred as is: its middle sits
                             // level with the name's letters.
-                            .when(m.starred, |d| d.child(icon("star-fill", 13., t.amber)))
+                            .when(m.starred, |d| {
+                                let hue = star_colors::hue(t, self.star_color(m));
+                                d.child(icon("star-fill", 13., hue))
+                            })
                             // Half a point up: measured, its box and letters sat a third of a
                             // point below the name's middle, and its lowercase looked lower.
                             // Every account's results: whose each is.
@@ -4775,7 +4779,11 @@ impl Nimbra {
             parts.push(t!("list-row-unread-a11y").to_string());
         }
         if m.starred {
-            parts.push(t!("list-row-starred-a11y").to_string());
+            let starred = t!("list-row-starred-a11y");
+            parts.push(match self.star_color(m) {
+                star_colors::StarColor::Yellow => starred.to_string(),
+                color => format!("{starred} ({})", star_colors::name(color)),
+            });
         }
         let (sender, more) = self.row_names(m);
         let sender = match more

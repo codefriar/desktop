@@ -35,6 +35,8 @@ shortcuts-action-unread-only = Doar necitite sau toate
 shortcuts-action-mark-done = Marchează ca finalizat
 shortcuts-action-mark-unread = Citit sau necitit
 shortcuts-action-toggle-star = Stea
+# The menu of colors a star can have, and a filter's choice of one.
+shortcuts-action-star-color = Culoarea stelei
 shortcuts-action-snooze = Amână
 shortcuts-action-move-to = Mută în
 shortcuts-action-label = Adaugă o etichetă

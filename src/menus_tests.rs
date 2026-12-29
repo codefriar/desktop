@@ -83,6 +83,45 @@ fn a_rows_menu_stars_it_with_the_arrow_keys_and_return() {
     assert_eq!(rows(&nimbra, cx), ["w1+"]);
 }
 
+/// Star color beside a row's menu: the star is the server's, its colour kept here. Another
+/// colour asks nothing more of the server, and the star taken off takes its colour along.
+#[test]
+fn a_rows_menu_stars_it_in_a_color() {
+    use crate::star_colors::{StarColor, load};
+    let work = server_with("me@work.example", "starred-in-color");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+    load();
+    let color = |cx: &mut VisualTestContext| {
+        nimbra.read_with(cx, |n, _| (n.mails[0].starred, n.star_color(&n.mails[0])))
+    };
+    let pick = |cx: &mut VisualTestContext, at: usize| {
+        let menu = right_click(&nimbra, cx, 0);
+        choose_row(&nimbra, cx, menu, RowAction::StarColor);
+        let colors = shown(&nimbra, cx);
+        keys(colors, cx, &format!("{}enter", "down ".repeat(at + 1)));
+        assert!(!menu_open(&nimbra, cx));
+    };
+    pick(cx, 5);
+    assert_eq!(color(cx), (true, StarColor::Blue));
+    pick(cx, 0);
+    assert_eq!(color(cx), (true, StarColor::Red));
+    assert_eq!(asked_of(&work, "starred-in-color"), ["Star"]);
+    // Which one it has is ticked.
+    let menu = right_click(&nimbra, cx, 0);
+    choose_row(&nimbra, cx, menu, RowAction::StarColor);
+    let ticks = nimbra.read_with(cx, |n, _| n.star_ticks());
+    assert_eq!(ticks[0], Tick::All);
+    assert!(ticks[1..].iter().all(|tick| *tick == Tick::None));
+    let colors = shown(&nimbra, cx);
+    keys(colors, cx, "escape");
+    // Off, then on again: a star like any other.
+    for starred in [false, true] {
+        nimbra.update(cx, |n, cx| n.toggle_star(cx));
+        assert_eq!(color(cx), (starred, StarColor::Yellow));
+    }
+}
+
 #[test]
 fn escape_closes_a_menu_and_nothing_is_done() {
     let work = server_with("me@work.example", "w1");
@@ -1073,8 +1112,8 @@ fn in_all_inboxes_each_picked_thread_is_changed_on_its_own_accounts_server() {
     let mut app = gpui::TestAppContext::single();
     let (_one, [work, home], nimbra, cx) = both_inboxes_picked(&mut app);
     let menu = right_click(&nimbra, cx, 0);
-    // Mark as unread, Star, then Done.
-    keys(menu, cx, "down down down enter");
+    // Mark as unread, Star, Star color, then Done.
+    keys(menu, cx, "down down down down enter");
     assert_eq!(work.asked(), [("w1".to_string(), "Archive".to_string())]);
     assert_eq!(home.asked(), [("h1".to_string(), "Archive".to_string())]);
     assert!(rows(&nimbra, cx).is_empty());

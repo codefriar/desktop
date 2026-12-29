@@ -35,6 +35,8 @@ shortcuts-action-unread-only = 僅顯示未讀或全部
 shortcuts-action-mark-done = 標示為完成
 shortcuts-action-mark-unread = 已讀或未讀
 shortcuts-action-toggle-star = 加上星號
+# The menu of colors a star can have, and a filter's choice of one.
+shortcuts-action-star-color = 星號顏色
 shortcuts-action-snooze = 延後
 shortcuts-action-move-to = 移到
 shortcuts-action-label = 加上標籤

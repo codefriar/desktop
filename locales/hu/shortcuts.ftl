@@ -35,6 +35,8 @@ shortcuts-action-unread-only = Csak olvasatlan vagy mind
 shortcuts-action-mark-done = Késznek jelölés
 shortcuts-action-mark-unread = Olvasott vagy olvasatlan
 shortcuts-action-toggle-star = Csillagozás
+# The menu of colors a star can have, and a filter's choice of one.
+shortcuts-action-star-color = Csillag színe
 shortcuts-action-snooze = Halasztás
 shortcuts-action-move-to = Áthelyezés
 shortcuts-action-label = Címke hozzáadása

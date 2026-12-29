@@ -1092,6 +1092,25 @@ async fn a_filter_is_made_or_deleted_only_with_the_users_yes() {
     .await;
     assert_eq!(empty.is_error, Some(true));
     assert!(user(Some(true)).is_empty());
+    // Nor is one with a star of no known color.
+    let mut starred =
+        json!({"account": account, "query": "from:bank", "star": true, "star_color": "mauve"});
+    let unknown = call(&client, "create_filter", starred.clone()).await;
+    assert_eq!(unknown.is_error, Some(true));
+    assert!(user(Some(true)).is_empty());
+    starred["star_color"] = "blue".into();
+    let made = structured(&call(&client, "create_filter", starred).await);
+    assert_eq!(made["star_color"], "blue");
+    user(Some(true));
+    structured(
+        &call(
+            &client,
+            "delete_filter",
+            json!({"account": account, "id": made["id"]}),
+        )
+        .await,
+    );
+    user(Some(true));
     // Yes: made, as it was shown.
     structured(&call(&client, "create_filter", make).await);
     let list = kept().await;

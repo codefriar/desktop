@@ -29,10 +29,10 @@ use crate::app::{
     FindSameSubject, FindWithSender, First, FocusSearch, FocusSidebar, Forward, ForwardMessage,
     GoAllMail, GoDrafts, GoInbox, GoScheduled, GoSent, GoSnoozed, GoStarred, HideApp, HideWindow,
     Last, MarkDone, MarkUnread, Minimize, MoveTo, Next, NextSpace, OpenInWindow, OpenSettings,
-    OpenSnooze, PageDown, PageUp, PickDown, PickThread, PickUp, Prev, PrevSpace, Print,
-    PrintMessage, Reload, Reply, ReplyAll, ReportSpam, SaveDraft, SearchAnywhere, SelectAllThreads,
-    SendLaterMenu, SendMail, SendScheduledNow, ShowPerson, ShowSubscriptions, ToggleCcBcc,
-    ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette, ToggleReaderImages,
+    OpenSnooze, PageDown, PageUp, PickDown, PickStarColor, PickThread, PickUp, Prev, PrevSpace,
+    Print, PrintMessage, Reload, Reply, ReplyAll, ReportSpam, SaveDraft, SearchAnywhere,
+    SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow, ShowPerson, ShowSubscriptions,
+    ToggleCcBcc, ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette, ToggleReaderImages,
     ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme, Trash, Undo,
 };
 
@@ -232,6 +232,8 @@ pub static TABLE: &[Shortcut] = {
         s("mark-done", Organising, &["e"], M, boxed::<MarkDone>),
         s("mark-unread", Organising, &["u"], M, boxed::<MarkUnread>),
         s("toggle-star", Organising, &["s"], M, boxed::<ToggleStar>),
+        // No key out of the box: Settings can give it one.
+        s("star-color", Organising, &[], M, boxed::<PickStarColor>),
         s("snooze", Organising, &["h"], None, boxed::<OpenSnooze>),
         s("move-to", Organising, &["v"], M, boxed::<MoveTo>),
         s("label", Organising, &["l"], M, boxed::<AddLabel>),

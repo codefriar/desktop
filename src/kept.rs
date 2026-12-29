@@ -1592,6 +1592,7 @@ impl Nimbra {
                     changed,
                 } = request.load(&*client, &db)?;
                 crate::notes::follow(&*client, &noted);
+                crate::star_colors::follow(&*client, &noted);
                 super::mailbox::screened_new(
                     &*client,
                     store.as_deref(),

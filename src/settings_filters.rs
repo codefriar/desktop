@@ -10,6 +10,8 @@ use super::*;
 use nimbra_core::filters::Filter;
 use nimbra_core::query::{Query, What};
 
+use crate::star_colors::{self, StarColor};
+
 /// One account's filters, as read from its store.
 pub(super) struct AccountFilters {
     pub id: String,
@@ -33,6 +35,8 @@ pub(super) struct Edit {
     archive: bool,
     read: bool,
     star: bool,
+    /// The star's colour, while it stars.
+    star_color: StarColor,
     trash: bool,
     attachment: bool,
     /// The labels picked, or the one folder.
@@ -406,6 +410,7 @@ impl SettingsWindow {
             archive: filter.archive || (labels && filter.move_to.is_some()),
             read: filter.read,
             star: filter.star,
+            star_color: filter.star_color.unwrap_or_default(),
             trash: filter.trash,
             attachment,
             places: filter
@@ -524,6 +529,8 @@ impl SettingsWindow {
             archive: edit.archive && !(folders && !edit.places.is_empty()),
             read: edit.read,
             star: edit.star,
+            // Yellow is every star's own: the engine keeps it as none.
+            star_color: Some(edit.star_color),
             labels: if folders {
                 Vec::new()
             } else {
@@ -871,6 +878,7 @@ impl SettingsWindow {
             edit.attachment,
             edit.also,
         );
+        let star_color = edit.star_color;
         let places = edit.places.clone();
         let new = edit.id.is_none();
         let count = edit.count;
@@ -1035,6 +1043,11 @@ impl SettingsWindow {
                 |e| e.star = !e.star,
             ),
         ));
+        if star {
+            let label = t!("shortcuts-action-star-color");
+            let picker = self.star_color_choice(t, &label, star_color, cx);
+            rows.push(row(t, &label, "", picker));
+        }
         let place_label = if folders {
             t!("settings-filter-move")
         } else {
@@ -1185,6 +1198,65 @@ impl SettingsWindow {
         out
     }
 
+    /// The colour of the star a filter gives. One stop for the keyboard, as `color_choice`.
+    fn star_color_choice(
+        &self,
+        t: &Theme,
+        label: &SharedString,
+        now: StarColor,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        const ID: &str = "filter-star-color";
+        let pick = |this: &mut Self, color: StarColor, cx: &mut Context<Self>| {
+            if let Some(edit) = &mut this.filters.edit {
+                edit.star_color = color;
+                edit.error = None;
+            }
+            cx.notify();
+        };
+        let step = move |this: &mut Self, by: isize, cx: &mut Context<Self>| {
+            let at = StarColor::ALL.iter().position(|color| *color == now);
+            let to = at.unwrap_or(0).saturating_add_signed(by);
+            pick(this, StarColor::ALL[to.min(StarColor::ALL.len() - 1)], cx);
+        };
+        let stars = StarColor::ALL.into_iter().enumerate().map(|(n, color)| {
+            let picked = color == now;
+            div()
+                .id((ID, n))
+                .role(Role::RadioButton)
+                .labelled_tip(t.dark, star_colors::name(color), "")
+                .aria_toggled(if picked {
+                    gpui::Toggled::True
+                } else {
+                    gpui::Toggled::False
+                })
+                .aria_position_in_set(n + 1)
+                .aria_size_of_set(StarColor::ALL.len())
+                .size(dp(26.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .cursor_pointer()
+                .when(picked, |d| d.border_1().border_color(t.text))
+                .child(icon("star-fill", 16., star_colors::hue(t, color)))
+                .on_click(cx.listener(move |this, _, _, cx| pick(this, color, cx)))
+        });
+        let stars: Vec<_> = stars.collect();
+        div()
+            .id((ID, usize::MAX))
+            .role(Role::RadioGroup)
+            .aria_label(label.clone())
+            .flex()
+            .flex_wrap()
+            .gap(dp(6.))
+            .stop(self.stops.get(ID, cx), t)
+            .key_context("SettingsChoice")
+            .on_action(cx.listener(move |this, _: &OptionNext, _, cx| step(this, 1, cx)))
+            .on_action(cx.listener(move |this, _: &OptionPrev, _, cx| step(this, -1, cx)))
+            .children(stars)
+    }
+
     /// A switch on the filter's page, named as its row for a screen reader, flipping part of
     /// what is being edited.
     fn edit_switch(
@@ -1311,7 +1383,11 @@ pub(in crate::app) fn does_line(filter: &Filter, labels: &[mail::Label]) -> (Str
         parts.push(t!("settings-filter-does-read").to_string());
     }
     if filter.star {
-        parts.push(t!("settings-filter-does-star").to_string());
+        let star = t!("settings-filter-does-star");
+        parts.push(match filter.star_color {
+            None | Some(StarColor::Yellow) => star.to_string(),
+            Some(color) => format!("{star} ({})", star_colors::name(color)),
+        });
     }
     for id in &filter.labels {
         match name(id) {

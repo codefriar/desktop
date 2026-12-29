@@ -214,6 +214,7 @@ mod color_rule_sheet;
 pub(crate) use color_rule_sheet::rule_sheet_bindings;
 #[path = "row_tints.rs"]
 mod row_tints;
+pub(crate) use row_tints::tint_name;
 
 // Spaces: groups of accounts, and switching between them (`spaces.rs`).
 #[path = "space_menu.rs"]
@@ -401,6 +402,7 @@ actions!(
         ToggleSidebar,
         ToggleList,
         ToggleStar,
+        PickStarColor,
         MarkUnread,
         Trash,
         ReportSpam,
@@ -3849,6 +3851,8 @@ impl Nimbra {
         }
         this.watch_news(cx);
         cx.background_spawn(async { crate::notes::load() }).detach();
+        cx.background_spawn(async { crate::star_colors::load() })
+            .detach();
         cx.background_spawn(async { crate::color_rules_kept::load() })
             .detach();
         // Already signed in on a previous run: go straight to the inbox. The keychain is
@@ -7038,6 +7042,11 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &ToggleStar, _, cx| {
                 if this.aim(cx) {
                     this.toggle_star(cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &PickStarColor, window, cx| {
+                if !this.palette && this.aim(cx) && !this.targets().is_empty() {
+                    this.toggle_menu(Menu::StarColor, window, cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &MarkUnread, _, cx| {

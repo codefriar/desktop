@@ -4,6 +4,7 @@
 use super::*;
 use crate::data::Earlier;
 use crate::outbox;
+use crate::star_colors::{self, StarColor};
 
 // A thread put away until later, kept with its account: the engine's, as both apps keep it.
 pub(super) use nimbra_core::snooze::Snooze;
@@ -37,6 +38,11 @@ impl Discarded {
 
 /// `Nimbra::undo_mark`.
 pub(super) type UndoMark = (usize, usize, usize);
+
+/// A row and its copies in other accounts, which its star is on too.
+fn star_copies(mail: &Mail) -> impl Iterator<Item = &Mail> {
+    std::iter::once(mail).chain(&mail.duplicates)
+}
 
 impl Nimbra {
     /// The thread left the undo history by itself (back with a newer message, or Gmail
@@ -2949,6 +2955,53 @@ impl Nimbra {
             }
         }
         self.mails[index].starred = starred;
+        if !starred {
+            self.keep_star_color(index, None);
+        }
+    }
+
+    /// Stars the open conversation, or the picked ones, in `color`.
+    pub(super) fn star_in(&mut self, color: StarColor, cx: &mut Context<Self>) {
+        if self.in_scheduled() {
+            return;
+        }
+        let targets = self.targets();
+        self.gather(cx, |this, cx| {
+            for index in targets {
+                this.set_row_starred(index, true, cx);
+                this.keep_star_color(index, Some(color));
+            }
+        });
+        cx.notify();
+    }
+
+    /// Keeps the colour of row `index`'s star, in every account it stands for.
+    fn keep_star_color(&self, index: usize, color: Option<StarColor>) {
+        for mail in star_copies(&self.mails[index]) {
+            star_colors::set(self.account_of(mail), &message_window::key_of(mail), color);
+        }
+    }
+
+    /// A toolbar's Star for `mail`: filled once it has one, in its colour where that is not
+    /// the star's own yellow (`None`: several, or not starred).
+    pub(super) fn star_button(&self, t: &Theme, starred: bool, mail: Option<&Mail>) -> Div {
+        let color = mail.filter(|_| starred).map(|mail| self.star_color(mail));
+        match color {
+            Some(color) if color != StarColor::Yellow => {
+                crate::ui::icon_button_in(t, "star-fill", star_colors::hue(t, color))
+            }
+            _ => icon_button(t, if starred { "star-fill" } else { "star" }),
+        }
+    }
+
+    /// The colour of a starred row's star: of several copies of it in different accounts,
+    /// the first that has one other than yellow.
+    pub(super) fn star_color(&self, mail: &Mail) -> StarColor {
+        let mut colors = star_copies(mail)
+            .map(|mail| star_colors::get(self.account_of(mail), &message_window::key_of(mail)));
+        colors
+            .find(|color| *color != StarColor::Yellow)
+            .unwrap_or_default()
     }
 
     /// Unread showed nothing (the open thread, read already, left out) and unread mail has

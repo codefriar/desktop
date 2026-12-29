@@ -3393,6 +3393,43 @@ fn a_filter_is_deleted_once_its_question_is_answered() {
     assert_eq!(left(cx), (false, "f2".into()));
 }
 
+/// The star's colour is offered once a filter stars, kept with it, and said in the list.
+#[test]
+fn a_filter_stars_in_a_color() {
+    use crate::star_colors::StarColor;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let account = nimbra.read_with(cx, |n, _| n.settings.accounts[0].id.clone());
+    let store = nimbra.read_with(cx, |n, _| n.store_of(&account)).unwrap();
+    let settings = open_settings(&nimbra, cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.show(Tab::Filters, None, cx);
+            s.new_filter(account, "from:bank@example.com", cx);
+        })
+        .unwrap();
+    cx.run_until_parked();
+    press(settings, cx, "filter-star", "space");
+    // From yellow, the star's own, two to the right.
+    press(settings, cx, "filter-star-color", "right");
+    press(settings, cx, "filter-star-color", "right");
+    press(settings, cx, "save-filter", "space");
+    let filter = nimbra_core::filters::list(&store).remove(0);
+    assert_eq!(
+        (filter.star, filter.star_color),
+        (true, Some(StarColor::Teal))
+    );
+    assert_eq!(does_line(&filter, &[]).0, "Star it (teal)");
+
+    press(settings, cx, ("edit-filter", 1usize), "space");
+    press(settings, cx, "filter-star-color", "left");
+    press(settings, cx, "filter-star-color", "left");
+    press(settings, cx, "save-filter", "space");
+    let filter = nimbra_core::filters::list(&store).remove(0);
+    assert_eq!((filter.star, filter.star_color), (true, None), "yellow");
+    assert_eq!(does_line(&filter, &[]).0, "Star it");
+}
+
 #[test]
 fn a_list_stays_on_the_screen() {
     let screen = (-100., 900.);

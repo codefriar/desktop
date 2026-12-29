@@ -29,6 +29,27 @@ fn options(tree: &A11yTree) -> Vec<A11yNode> {
         .collect()
 }
 
+/// A star's colour is said, not only drawn.
+#[test]
+fn a_colored_star_is_said_with_its_color() {
+    use crate::star_colors::{self, StarColor};
+    let fake = Fake::new("colored-star@example.com");
+    fake.add(Fake::thread("said", &["INBOX", "STARRED"], 2_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, &[fake]);
+    screen_reader_on(cx);
+    star_colors::load();
+    let said = |cx: &mut gpui::VisualTestContext| {
+        redraw(cx);
+        let tree = A11yTree::of(cx);
+        let row = options(&tree).remove(0);
+        row.label().unwrap_or_default().to_string()
+    };
+    assert!(!said(cx).contains("Starred ("), "yellow is not said");
+    nimbra.update(cx, |n, cx| n.star_in(StarColor::Purple, cx));
+    assert!(said(cx).contains("Starred (purple)"));
+}
+
 #[test]
 fn the_list_is_a_list_of_its_conversations_named_after_the_mailbox() {
     let mut app = gpui::TestAppContext::single();

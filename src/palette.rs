@@ -83,6 +83,7 @@ const COMMANDS: &[(&str, &str, bool)] = &[
     ("reply-all", "reply-all", true),
     ("forward-message", "forward", true),
     ("toggle-star", "star", true),
+    ("star-color", "star-fill", true),
     ("mark-unread", "mail", true),
     ("trash", "trash", true),
     ("report-spam", "ban", true),

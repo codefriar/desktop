@@ -179,7 +179,7 @@ impl Nimbra {
 }
 
 /// A tint's name in the language shown ("red").
-pub(super) fn tint_name(tint: Tint) -> SharedString {
+pub(crate) fn tint_name(tint: Tint) -> SharedString {
     match tint {
         Tint::Red => t!("color-rules-red"),
         Tint::Orange => t!("color-rules-orange"),

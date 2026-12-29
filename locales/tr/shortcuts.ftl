@@ -35,6 +35,8 @@ shortcuts-action-unread-only = Yalnızca okunmamışlar veya tümü
 shortcuts-action-mark-done = Bitti olarak işaretle
 shortcuts-action-mark-unread = Okundu veya okunmadı
 shortcuts-action-toggle-star = Yıldızla
+# The menu of colors a star can have, and a filter's choice of one.
+shortcuts-action-star-color = Yıldız rengi
 shortcuts-action-snooze = Ertele
 shortcuts-action-move-to = Taşı
 shortcuts-action-label = Etiket ekle

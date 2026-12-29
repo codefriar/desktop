@@ -35,6 +35,8 @@ shortcuts-action-unread-only = Vetëm të palexuarat, ose të gjitha
 shortcuts-action-mark-done = Shëno si të kryer
 shortcuts-action-mark-unread = Lexuar ose palexuar
 shortcuts-action-toggle-star = Yll
+# The menu of colors a star can have, and a filter's choice of one.
+shortcuts-action-star-color = Ngjyra e yllit
 shortcuts-action-snooze = Shtyj
 shortcuts-action-move-to = Zhvendos te
 shortcuts-action-label = Shto një etiketë

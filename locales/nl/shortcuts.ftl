@@ -35,6 +35,8 @@ shortcuts-action-unread-only = Toon alleen ongelezen, of alles
 shortcuts-action-mark-done = Markeer als klaar
 shortcuts-action-mark-unread = Gelezen of ongelezen
 shortcuts-action-toggle-star = Ster
+# The menu of colors a star can have, and a filter's choice of one.
+shortcuts-action-star-color = Kleur van ster
 shortcuts-action-snooze = Stel uit
 shortcuts-action-move-to = Verplaats naar
 shortcuts-action-label = Voeg een label toe

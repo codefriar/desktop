@@ -35,6 +35,8 @@ shortcuts-action-unread-only = 읽지 않은 메일만 또는 전체
 shortcuts-action-mark-done = 완료로 표시
 shortcuts-action-mark-unread = 읽음 또는 읽지 않음
 shortcuts-action-toggle-star = 별표
+# The menu of colors a star can have, and a filter's choice of one.
+shortcuts-action-star-color = 별표 색상
 shortcuts-action-snooze = 다시 알림
 shortcuts-action-move-to = 이동
 shortcuts-action-label = 라벨 추가

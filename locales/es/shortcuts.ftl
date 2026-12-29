@@ -35,6 +35,8 @@ shortcuts-action-unread-only = Solo no leídos, o todos
 shortcuts-action-mark-done = Marcar como hecho
 shortcuts-action-mark-unread = Leído o no leído
 shortcuts-action-toggle-star = Destacar
+# The menu of colors a star can have, and a filter's choice of one.
+shortcuts-action-star-color = Color de la estrella
 shortcuts-action-snooze = Posponer
 shortcuts-action-move-to = Mover a
 shortcuts-action-label = Añadir una etiqueta

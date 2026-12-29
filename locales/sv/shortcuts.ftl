@@ -35,6 +35,8 @@ shortcuts-action-unread-only = Bara olästa, eller alla
 shortcuts-action-mark-done = Markera som klar
 shortcuts-action-mark-unread = Läst eller oläst
 shortcuts-action-toggle-star = Stjärnmärk
+# The menu of colors a star can have, and a filter's choice of one.
+shortcuts-action-star-color = Stjärnfärg
 shortcuts-action-snooze = Snooza
 shortcuts-action-move-to = Flytta till
 shortcuts-action-label = Lägg till en etikett
