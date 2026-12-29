@@ -1025,6 +1025,9 @@ settings-filter-subject = Onderwerp
 settings-filter-words = Bevat de woorden
 settings-filter-without = Bevat niet
 settings-filter-attachment = Heeft een bijlage
+# The button that removes a group of the fields above, where there are several. { $n } is its
+# number, from 1.
+settings-filter-remove-group = Verwijder groep { $n }
 settings-filter-from-placeholder = Naam, adres of domein
 settings-filter-any = Alle
 settings-filter-words-placeholder = Woorden of zoektermen, zoals levering OR verzonden

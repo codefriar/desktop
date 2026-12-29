@@ -1025,6 +1025,9 @@ settings-filter-subject = Emne
 settings-filter-words = Indeholder ordene
 settings-filter-without = Indeholder ikke
 settings-filter-attachment = Har en vedhæftet fil
+# The button that removes a group of the fields above, where there are several. { $n } is its
+# number, from 1.
+settings-filter-remove-group = Fjern gruppe { $n }
 settings-filter-from-placeholder = Navn, adresse eller domæne
 settings-filter-any = Alle
 settings-filter-words-placeholder = Ord eller søgeord, f.eks. levering OR afsendt

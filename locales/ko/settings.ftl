@@ -997,6 +997,9 @@ settings-filter-subject = 제목
 settings-filter-words = 포함하는 단어
 settings-filter-without = 제외할 단어
 settings-filter-attachment = 첨부 파일 있음
+# The button that removes a group of the fields above, where there are several. { $n } is its
+# number, from 1.
+settings-filter-remove-group = 그룹 { $n } 제거
 settings-filter-from-placeholder = 이름, 주소 또는 도메인
 settings-filter-any = 모두
 settings-filter-words-placeholder = 단어 또는 검색어 (예: 배송 OR 발송)

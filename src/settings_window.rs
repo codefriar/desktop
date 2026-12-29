@@ -788,8 +788,7 @@ impl SettingsWindow {
                 crate::apply_shortcuts(cx);
             }
         }));
-        let filters =
-            settings_filters::FiltersPane::new(&mut subscriptions, cx, |cx, hint| field(cx, hint));
+        let filters = settings_filters::FiltersPane::new();
         // NIMBRA_SCREEN=settings-filter-edit opens a new filter's page for the first account.
         if screen == "settings-filter-edit"
             && let Some(account) = owner

@@ -1003,6 +1003,9 @@ settings-filter-subject = 主旨
 settings-filter-words = 包含字詞
 settings-filter-without = 不包含
 settings-filter-attachment = 含附件
+# The button that removes a group of the fields above, where there are several. { $n } is its
+# number, from 1.
+settings-filter-remove-group = 移除第 { $n } 組
 settings-filter-from-placeholder = 名稱、地址或網域
 settings-filter-any = 任何
 settings-filter-words-placeholder = 字詞或搜尋字詞，例如 配送 OR 已出貨

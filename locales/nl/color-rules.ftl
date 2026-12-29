@@ -95,6 +95,12 @@ color-rules-not-a-domain = Typ één domein, zoals example.com.
 # The button on a condition, for a screen reader and as its tooltip. { $n } is its number.
 color-rules-remove = Verwijder voorwaarde { $n }
 color-rules-add-condition = Voeg voorwaarde toe
+# Conditions can be in several groups, here and in Settings › Filters: mail has to match every
+# condition of any one group. The button for one more group, the word between two of them, and
+# a group's name for a screen reader. { $n } is its number, from 1.
+color-rules-add-group = Voeg nog een groep toe
+color-rules-or = of
+color-rules-group-a11y = Groep { $n }
 # Over the field for search text, and its name.
 color-rules-same-syntax = Zelfde syntaxis als bij zoeken
 # Under that field.
@@ -212,6 +218,8 @@ color-rules-words-read =
 # Several conditions, which mail has to meet all of: { $rest } is all but the last, joined by
 # the separator below ("a, b and c").
 color-rules-words-list = { $rest } en { $last }
+# Several groups, any of which is enough: { $rest } is all but the last ("a and b, or c").
+color-rules-words-either = { $rest }, of { $last }
 # What joins all but the last: a comma and a space in English, "、" in Japanese, "，" in Chinese.
 # Quoted, to keep its space.
 color-rules-words-separator = {", "}

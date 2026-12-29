@@ -997,6 +997,9 @@ settings-filter-subject = 件名
 settings-filter-words = 含む語句
 settings-filter-without = 含まない語句
 settings-filter-attachment = 添付ファイルあり
+# The button that removes a group of the fields above, where there are several. { $n } is its
+# number, from 1.
+settings-filter-remove-group = グループ{ $n }を削除
 settings-filter-from-placeholder = 名前、アドレス、ドメイン
 settings-filter-any = すべて
 settings-filter-words-placeholder = 語句や検索キーワード（例: 配送 OR 発送）

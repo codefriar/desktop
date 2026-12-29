@@ -1,7 +1,8 @@
 //! Settings › Filters: each account's filters (`nimbra_core::filters`), and the page that
 //! makes or edits one. A filter is kept as a search; the page shows it as Gmail's form
 //! does (From, To, Subject, Has the words, Doesn't have, Has an attachment) and writes the
-//! search back from it. Words the form has no field for stay in Has the words.
+//! search back from it. Words the form has no field for stay in Has the words. A filter may
+//! have several such forms (`Clause`), any of which is enough: `{(from:a) (from:b)}`.
 //!
 //! An account that keeps mail in folders (`Nimbra::has_folders`) moves matching mail to
 //! one folder; elsewhere a filter adds a label and may skip the inbox, as on Gmail.
@@ -34,7 +35,6 @@ pub(super) struct Edit {
     read: bool,
     star: bool,
     trash: bool,
-    attachment: bool,
     /// The labels picked, or the one folder.
     places: Vec<String>,
     /// Also do it to the conversations that match now.
@@ -48,17 +48,34 @@ pub(super) struct Edit {
     saving: bool,
 }
 
+/// One group of what mail must have, all of it, on the filter's page.
+struct Clause {
+    /// Its own as long as the page is open, whichever are removed.
+    id: usize,
+    /// From, To, Subject, Has the words and Doesn't have.
+    fields: [Entity<TextInput>; 5],
+    attachment: bool,
+    _events: Vec<gpui::Subscription>,
+}
+
+impl Clause {
+    /// The group's part of the search; blank when nothing is set.
+    fn search(&self, cx: &App) -> String {
+        let [from, to, subject, words, without] = self.fields.each_ref().map(|f| f.read(cx).text());
+        search_of(&from, &to, &subject, &words, &without, self.attachment)
+    }
+}
+
 pub(super) struct FiltersPane {
     /// The filter asking to be deleted, in a dialog.
     pub(super) deleting: Option<Deleting>,
     pub(super) list: Option<Vec<AccountFilters>>,
     reading: bool,
     edit: Option<Edit>,
-    from: Entity<TextInput>,
-    to: Entity<TextInput>,
-    subject: Entity<TextInput>,
-    words: Entity<TextInput>,
-    without: Entity<TextInput>,
+    /// The groups of the filter being edited: mail matching any one of them is taken.
+    clauses: Vec<Clause>,
+    /// The id of the next group added.
+    next: usize,
     /// The account field's place in the window, as `SettingsWindow::sig_anchor`.
     pub(super) account_anchor: ChoiceAnchor,
     /// What was last done ("Done to 12 conversations", or why not), under the list.
@@ -66,43 +83,14 @@ pub(super) struct FiltersPane {
 }
 
 impl FiltersPane {
-    pub(super) fn new(
-        subscriptions: &mut Vec<gpui::Subscription>,
-        cx: &mut Context<SettingsWindow>,
-        field: impl Fn(&mut Context<SettingsWindow>, fn() -> SharedString) -> Entity<TextInput>,
-    ) -> FiltersPane {
-        let from = field(cx, || t!("settings-filter-from-placeholder"));
-        let to = field(cx, || t!("settings-filter-any"));
-        let subject = field(cx, || t!("settings-filter-any"));
-        let words = field(cx, || t!("settings-filter-words-placeholder"));
-        let without = field(cx, || t!("settings-filter-none"));
-        for input in [&from, &to, &subject, &words, &without] {
-            subscriptions.push(cx.subscribe(
-                input,
-                |this: &mut SettingsWindow, _, event: &InputEvent, cx| match event {
-                    InputEvent::Enter => this.save_filter(cx),
-                    InputEvent::Blur => this.count_filter(cx),
-                    InputEvent::Changed => {
-                        if let Some(edit) = &mut this.filters.edit
-                            && edit.error.take().is_some()
-                        {
-                            cx.notify();
-                        }
-                    }
-                    _ => {}
-                },
-            ));
-        }
+    pub(super) fn new() -> FiltersPane {
         FiltersPane {
             deleting: None,
             list: None,
             reading: false,
             edit: None,
-            from,
-            to,
-            subject,
-            words,
-            without,
+            clauses: Vec::new(),
+            next: 0,
             account_anchor: Default::default(),
             note: None,
         }
@@ -120,6 +108,12 @@ impl FiltersPane {
         self.edit.take().is_some()
     }
 
+    /// The ids of the groups on the filter's page.
+    #[cfg(test)]
+    pub(super) fn groups(&self) -> Vec<usize> {
+        self.clauses.iter().map(|clause| clause.id).collect()
+    }
+
     /// Whether the lists were read: what is shown stays until they are read again.
     pub(super) fn listed(&self) -> bool {
         self.list.is_some()
@@ -134,16 +128,64 @@ impl FiltersPane {
             t!("settings-filter-new")
         })
     }
+}
 
-    fn inputs(&self) -> [&Entity<TextInput>; 5] {
-        [
-            &self.from,
-            &self.to,
-            &self.subject,
-            &self.words,
-            &self.without,
-        ]
+/// The search that finds mail matching any of `groups`, the blank ones left out: each in
+/// brackets, in braces. One alone is itself.
+fn any_of(groups: &[String]) -> String {
+    let groups: Vec<_> = groups.iter().filter(|g| !g.trim().is_empty()).collect();
+    if let [one] = groups[..] {
+        return one.clone();
     }
+    let each = groups.iter().map(|group| {
+        // A bracket left open, or closed twice, would take in the next group: as the group
+        // reads alone, or without its brackets where one is a word's own ("a) b").
+        let whole = |text: &str| brackets(text).is_some();
+        let mut text = group.to_string();
+        if !whole(&text) {
+            text = Query::parse(group).map_or(text, |query| query.to_string());
+        }
+        if !whole(&text) {
+            text = text.replace(['(', ')', '{', '}', '"'], " ");
+        }
+        format!("({})", text.trim())
+    });
+    let each = each.collect::<Vec<_>>().join(" ");
+    if each.is_empty() {
+        each
+    } else {
+        format!("{{{each}}}")
+    }
+}
+
+/// The groups `any_of` wrote into a search; the search itself where it is anything else.
+fn groups_of(search: &str) -> Vec<String> {
+    let whole = || vec![search.to_string()];
+    let inside = search.trim().strip_prefix('{');
+    let Some(inside) = inside.and_then(|s| s.strip_suffix('}')) else {
+        return whole();
+    };
+    let (mut groups, mut depth, mut quoted, mut start) = (Vec::new(), 0usize, false, 0);
+    for (at, c) in inside.char_indices() {
+        match c {
+            '"' if depth > 0 => quoted = !quoted,
+            _ if quoted => {}
+            '(' if depth == 0 => (depth, start) = (1, at + 1),
+            '(' | '{' if depth > 0 => depth += 1,
+            ')' | '}' if depth > 0 => {
+                depth -= 1;
+                if depth == 0 {
+                    groups.push(inside[start..at].trim().to_string());
+                }
+            }
+            c if depth == 0 && !c.is_whitespace() => return whole(),
+            _ => {}
+        }
+    }
+    if depth > 0 || groups.len() < 2 {
+        return whole();
+    }
+    groups
 }
 
 /// What a value typed in a field is as search words for `key` ("from"): one word, or a
@@ -173,8 +215,14 @@ fn keyed(key: &str, value: &str) -> String {
         .join(" OR ")
 }
 
-/// Whether `value` has brackets, each closed by its own kind. Those in quotes are text.
+/// Whether `value` has brackets, each closed by its own kind.
 fn paired(value: &str) -> bool {
+    brackets(value) == Some(true)
+}
+
+/// Whether `value` has brackets; `None` where one, or a quote, is not closed by its own kind.
+/// Those in quotes are text.
+fn brackets(value: &str) -> Option<bool> {
     let (mut open, mut any, mut quoted) = (Vec::new(), false, false);
     for c in value.chars() {
         match c {
@@ -184,11 +232,11 @@ fn paired(value: &str) -> bool {
                 open.push(if c == '(' { ')' } else { '}' });
                 any = true;
             }
-            ')' | '}' if open.pop() != Some(c) => return false,
+            ')' | '}' if open.pop() != Some(c) => return None,
             _ => {}
         }
     }
-    any && open.is_empty() && !quoted
+    (open.is_empty() && !quoted).then_some(any)
 }
 
 /// The search the form's fields make.
@@ -336,9 +384,12 @@ fn split_attachment(search: &str) -> (String, bool) {
     (query.to_string(), true)
 }
 
-/// What a filter matches, in a line: its search, as typed.
+/// What a filter matches, in a line: its search, as typed, its groups with "or" between them.
 fn matches_line(filter: &Filter) -> String {
-    filter.query.clone()
+    let groups = groups_of(&filter.query).into_iter();
+    let line = groups
+        .reduce(|rest, last| t!("color-rules-words-either", rest = rest, last = last).to_string());
+    line.unwrap_or_default()
 }
 
 impl SettingsWindow {
@@ -392,11 +443,11 @@ impl SettingsWindow {
         filter: &Filter,
         cx: &mut Context<Self>,
     ) {
-        let (search, attachment) = split_attachment(search);
-        let fields = fields_of(&search);
-        for (input, text) in self.filters.inputs().into_iter().zip(fields) {
-            input.update(cx, |input, cx| input.set(text, usize::MAX, cx));
-        }
+        let clauses = groups_of(search).into_iter().map(|group| {
+            let (group, attachment) = split_attachment(&group);
+            self.filter_clause(fields_of(&group), attachment, cx)
+        });
+        self.filters.clauses = clauses.collect();
         let labels = !self.owner.read(cx).has_folders(&account);
         self.filters.note = None;
         self.filters.edit = Some(Edit {
@@ -407,7 +458,6 @@ impl SettingsWindow {
             read: filter.read,
             star: filter.star,
             trash: filter.trash,
-            attachment,
             places: filter
                 .labels
                 .iter()
@@ -440,16 +490,79 @@ impl SettingsWindow {
 
     /// The search the form makes now.
     fn filter_search(&self, cx: &App) -> String {
-        let f = &self.filters;
-        let text = |input: &Entity<TextInput>| input.read(cx).text();
-        search_of(
-            &text(&f.from),
-            &text(&f.to),
-            &text(&f.subject),
-            &text(&f.words),
-            &text(&f.without),
-            f.edit.as_ref().is_some_and(|e| e.attachment),
-        )
+        let groups = self.filters.clauses.iter().map(|clause| clause.search(cx));
+        any_of(&groups.collect::<Vec<_>>())
+    }
+
+    /// A group of the filter's page, its fields filled in.
+    fn filter_clause(
+        &mut self,
+        texts: [String; 5],
+        attachment: bool,
+        cx: &mut Context<Self>,
+    ) -> Clause {
+        let t = self.owner.read(cx).theme();
+        let hints: [fn() -> SharedString; 5] = [
+            || t!("settings-filter-from-placeholder"),
+            || t!("settings-filter-any"),
+            || t!("settings-filter-any"),
+            || t!("settings-filter-words-placeholder"),
+            || t!("settings-filter-none"),
+        ];
+        let mut texts = texts.into_iter();
+        let fields = hints.map(|hint| {
+            cx.new(|cx| {
+                let mut input = TextInput::translated(cx, hint, t.faint, t.violet);
+                input.tab_moves_focus();
+                input.set(texts.next().unwrap_or_default(), usize::MAX, cx);
+                input
+            })
+        });
+        let events = |this: &mut Self, _, event: &InputEvent, cx: &mut Context<Self>| match event {
+            InputEvent::Enter => this.save_filter(cx),
+            InputEvent::Blur => this.count_filter(cx),
+            InputEvent::Changed => {
+                if let Some(edit) = &mut this.filters.edit
+                    && edit.error.take().is_some()
+                {
+                    cx.notify();
+                }
+            }
+            _ => {}
+        };
+        let id = self.filters.next;
+        self.filters.next += 1;
+        Clause {
+            id,
+            _events: fields.iter().map(|f| cx.subscribe(f, events)).collect(),
+            fields,
+            attachment,
+        }
+    }
+
+    /// Add another group: a blank one, the keys in its first field.
+    fn add_filter_clause(&mut self, cx: &mut Context<Self>) {
+        let clause = self.filter_clause(Default::default(), false, cx);
+        self.pending_focus = Some(clause.fields[0].read(cx).focus_handle(cx));
+        self.filters.clauses.push(clause);
+        cx.notify();
+    }
+
+    /// Removes the group `id`. The keys go to the one in its place, or the last.
+    fn remove_filter_clause(&mut self, id: usize, cx: &mut Context<Self>) {
+        let clauses = &mut self.filters.clauses;
+        let Some(at) = clauses.iter().position(|clause| clause.id == id) else {
+            return;
+        };
+        clauses.remove(at);
+        if let Some(next) = clauses.get(at).or(clauses.last()) {
+            self.pending_focus = Some(next.fields[0].read(cx).focus_handle(cx));
+        }
+        if let Some(edit) = &mut self.filters.edit {
+            edit.error = None;
+        }
+        self.count_filter(cx);
+        cx.notify();
     }
 
     /// Counts the conversations the form's search matches now, when it changed since the
@@ -863,14 +976,8 @@ impl SettingsWindow {
         let mut labels = n.labels_of(&account).to_vec();
         // A tag is no folder to move to.
         labels.retain(|l| !(folders && l.is_tag()));
-        let (archive, read, star, trash, attachment, also) = (
-            edit.archive,
-            edit.read,
-            edit.star,
-            edit.trash,
-            edit.attachment,
-            edit.also,
-        );
+        let (archive, read, star, trash, also) =
+            (edit.archive, edit.read, edit.star, edit.trash, edit.also);
         let places = edit.places.clone();
         let new = edit.id.is_none();
         let count = edit.count;
@@ -930,47 +1037,93 @@ impl SettingsWindow {
                 )
                 .into_any_element()
         };
-        let mut rows = vec![
-            field_row(
+        let clauses = self.filters.clauses.iter().map(|clause| {
+            let fields = clause.fields.clone();
+            (clause.id, fields, clause.attachment)
+        });
+        let clauses: Vec<_> = clauses.collect();
+        let several = clauses.len() > 1;
+        for (at, (id, fields, attachment)) in clauses.into_iter().enumerate() {
+            if at > 0 {
+                out.push(super::super::color_rule_sheet::or_line(t, id));
+            }
+            let labels = [
                 t!("settings-filter-from"),
-                &self.filters.from.clone(),
-                self,
-                cx,
-            ),
-            field_row(t!("settings-filter-to"), &self.filters.to.clone(), self, cx),
-            field_row(
+                t!("settings-filter-to"),
                 t!("settings-filter-subject"),
-                &self.filters.subject.clone(),
-                self,
-                cx,
-            ),
-            field_row(
                 t!("settings-filter-words"),
-                &self.filters.words.clone(),
-                self,
-                cx,
-            ),
-            field_row(
                 t!("settings-filter-without"),
-                &self.filters.without.clone(),
-                self,
-                cx,
-            ),
-        ];
-        rows.push(row(
-            t,
-            &t!("settings-filter-attachment"),
-            "",
-            self.edit_switch(
-                t,
-                "filter-attachment",
-                t!("settings-filter-attachment"),
-                attachment,
-                cx,
-                |e| e.attachment = !e.attachment,
-            ),
-        ));
-        out.push(group(t, Some(&t!("settings-filter-matches")), rows));
+            ];
+            let mut rows: Vec<_> = labels
+                .into_iter()
+                .zip(&fields)
+                .map(|(label, field)| field_row(label, field, self, cx))
+                .collect();
+            let has = t!("settings-filter-attachment");
+            let stop = ("filter-attachment", id);
+            let attached = switch(t, stop, attachment)
+                .aria_label(has.clone())
+                .stop(self.stops.get(stop, cx).tab_stop(true).round(10.5), t)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let mut clauses = this.filters.clauses.iter_mut();
+                    if let Some(clause) = clauses.find(|clause| clause.id == id) {
+                        clause.attachment = !clause.attachment;
+                    }
+                    if let Some(edit) = &mut this.filters.edit {
+                        edit.error = None;
+                    }
+                    this.count_filter(cx);
+                    cx.notify();
+                }));
+            rows.push(row(t, &has, "", attached));
+            if several {
+                let words = t!("settings-filter-remove-group", n = at + 1);
+                let stop = ("filter-remove-group", id);
+                let remove = button(t, ButtonKind::Secondary, &words, None)
+                    .id(stop)
+                    .a11y_button(words)
+                    .stop(self.stops.get(stop, cx), t)
+                    .press_soft()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.remove_filter_clause(id, cx);
+                    }));
+                rows.push(
+                    div()
+                        .flex()
+                        .justify_end()
+                        .px(dp(16.))
+                        .py(dp(8.))
+                        .child(remove)
+                        .into_any_element(),
+                );
+            }
+            let title = (at == 0).then(|| t!("settings-filter-matches"));
+            let card = group(t, title.as_deref(), rows);
+            out.push(if several {
+                div()
+                    .id(("filter-group", id))
+                    .role(Role::Group)
+                    .aria_label(t!("color-rules-group-a11y", n = at + 1))
+                    .child(card)
+                    .into_any_element()
+            } else {
+                card
+            });
+        }
+        let words = t!("color-rules-add-group");
+        out.push(
+            div()
+                .flex()
+                .child(
+                    button(t, ButtonKind::Secondary, &words, None)
+                        .id("filter-add-group")
+                        .a11y_button(words)
+                        .stop(self.stops.get("filter-add-group", cx), t)
+                        .press_soft()
+                        .on_click(cx.listener(|this, _, _, cx| this.add_filter_clause(cx))),
+                )
+                .into_any_element(),
+        );
         let counted = match count {
             Some(n) if n >= COUNT_AT_MOST => {
                 t!("settings-filter-count-many", count = COUNT_AT_MOST as i64)
@@ -1203,9 +1356,6 @@ impl SettingsWindow {
                 if let Some(edit) = &mut this.filters.edit {
                     flip(edit);
                     edit.error = None;
-                    if id == "filter-attachment" {
-                        this.count_filter(cx);
-                    }
                 }
                 cx.notify();
             }))
@@ -1283,7 +1433,7 @@ fn refusal(error: &str, long: bool) -> SharedString {
         t!("settings-filter-needs-action")
     } else if error.contains("at most") {
         t!("settings-filter-too-many")
-    } else if long || error.contains("only Gmail knows") {
+    } else if long || error.contains("only Gmail knows") || error.contains("too many brackets") {
         t!("settings-filter-cannot-use")
     } else if error.contains("Add something") || error.contains("Type something") {
         t!("settings-filter-needs-match")
@@ -1379,6 +1529,47 @@ mod tests {
         let fields = fields_of("from:ana before:2026/01/01 in:Work");
         assert_eq!(fields[0], "ana");
         assert!(fields[3].contains("before:") && fields[3].contains("Work"));
+    }
+
+    #[test]
+    fn groups_are_written_in_braces_and_read_back() {
+        let any =
+            |groups: &[&str]| any_of(&groups.iter().map(|g| g.to_string()).collect::<Vec<_>>());
+        assert_eq!(any(&["", " "]), "");
+        assert_eq!(any(&["from:a subject:b", ""]), "from:a subject:b");
+        let groups = [
+            "from:a OR from:b subject:\"x (y\"",
+            "-{c d}",
+            "has:attachment",
+        ];
+        let search = any(&groups);
+        assert_eq!(
+            search,
+            "{(from:a OR from:b subject:\"x (y\") (-{c d}) (has:attachment)}"
+        );
+        assert_eq!(groups_of(&search), groups);
+        let read = |search: &str| Query::parse(search).unwrap().to_string();
+        assert_eq!(
+            read(&any(&["from:a subject:b", "from:c"])),
+            read("from:a OR from:c subject:b OR from:c")
+        );
+        // One group's bracket, left open or closed twice, never reaches into the next.
+        for typed in ["a) b", "(a b", "a \"b"] {
+            let search = any(&[typed, "c"]);
+            assert_eq!(read(&search), "a OR c b OR c", "{search}");
+            assert_eq!(groups_of(&search)[1], "c");
+        }
+        // Braces of one's own stay in Has the words.
+        for own in [
+            "{a b}",
+            "{(a b) c}",
+            "{(a b)}",
+            "{(a) (b)} c",
+            "x {(a) (b)}",
+            "(a) (b)",
+        ] {
+            assert_eq!(groups_of(own), [own]);
+        }
     }
 
     #[test]

@@ -1025,6 +1025,9 @@ settings-filter-subject = Betreff
 settings-filter-words = Enthält die Wörter
 settings-filter-without = Enthält nicht
 settings-filter-attachment = Mit Anhang
+# The button that removes a group of the fields above, where there are several. { $n } is its
+# number, from 1.
+settings-filter-remove-group = Gruppe { $n } entfernen
 settings-filter-from-placeholder = Name, Adresse oder Domain
 settings-filter-any = Beliebig
 settings-filter-words-placeholder = Wörter oder Suchbegriffe, z. B. Lieferung OR versandt

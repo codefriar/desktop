@@ -1041,6 +1041,9 @@ settings-filter-subject = Θέμα
 settings-filter-words = Περιέχει τις λέξεις
 settings-filter-without = Δεν περιέχει
 settings-filter-attachment = Έχει συνημμένο
+# The button that removes a group of the fields above, where there are several. { $n } is its
+# number, from 1.
+settings-filter-remove-group = Αφαίρεση ομάδας { $n }
 settings-filter-from-placeholder = Όνομα, διεύθυνση ή τομέας
 settings-filter-any = Οποιοδήποτε
 settings-filter-words-placeholder = Λέξεις ή όροι αναζήτησης, π.χ. παράδοση OR απεστάλη

@@ -1080,6 +1080,9 @@ settings-filter-subject = Тема
 settings-filter-words = Содержит слова
 settings-filter-without = Не содержит
 settings-filter-attachment = Есть вложение
+# The button that removes a group of the fields above, where there are several. { $n } is its
+# number, from 1.
+settings-filter-remove-group = Удалить группу { $n }
 settings-filter-from-placeholder = Имя, адрес или домен
 settings-filter-any = Любые
 settings-filter-words-placeholder = Слова, например доставка OR отправлено

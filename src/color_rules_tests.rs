@@ -1672,6 +1672,96 @@ fn a_rule_by_name_colors_one_of_the_names_an_address_goes_by() {
     assert_eq!(said(cx), [Some(Tint::Red), None]);
 }
 
+/// The groups on the form, each with its conditions as they read.
+fn groups(cx: &mut gpui::VisualTestContext) -> Vec<usize> {
+    let tree = A11yTree::of(cx);
+    let named = |g: &A11yNode, start: &str| g.label().is_some_and(|l| l.starts_with(start));
+    let groups = tree.with_role("Group").into_iter();
+    groups
+        .filter(|g| named(g, "Group "))
+        .map(|g| {
+            let inside = tree.descendants(&g);
+            let conditions = inside.iter().filter(|n| named(n, "Condition "));
+            conditions.count()
+        })
+        .collect()
+}
+
+/// Presses the button `name` of the form's group `n` (from 1).
+fn press_in_group(cx: &mut gpui::VisualTestContext, n: usize, name: &str) {
+    let tree = A11yTree::of(cx);
+    let group = tree.expect("Group", &format!("Group {n}"));
+    let inside = tree.descendants(&group);
+    let button = inside
+        .iter()
+        .find(|node| node.role() == "Button" && node.label() == Some(name))
+        .expect("the button");
+    super::a11y_tests::press(cx, button);
+    redraw(cx);
+}
+
+#[test]
+fn a_rule_can_have_several_groups_any_of_which_is_enough() {
+    use super::color_rule_sheet::Start;
+    let mut app = gpui::TestAppContext::single();
+    let one = Fake::new("one@example.com");
+    one.add(thread_from("dana", "dana@example.com", &["INBOX"], 1));
+    one.add(thread_from("raj", "raj@other.example", &["INBOX"], 2));
+    one.add(thread_from("lee", "lee@third.example", &["INBOX"], 3));
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[one]);
+    let _rules = Rules::new(&[]);
+    screen_reader_on(cx);
+    open_editor(&nimbra, cx, Start::New);
+    assert!(groups(cx).is_empty(), "one group has no frame");
+    type_value(cx, 1, "Sender domain", "example.com");
+    press_on(cx, "Button", "Add another group");
+    assert_eq!(focused(cx), ("ComboBox".into(), FIELD.into()));
+    assert_eq!(groups(cx), [1, 1]);
+    assert!(!can_save(cx), "the new one is blank");
+    type_value(cx, 2, "Sender domain", "other.example");
+    // One more in the first group is after its own, not at the end.
+    press_in_group(cx, 1, "Add condition");
+    assert_eq!(groups(cx), [2, 1]);
+    pick(cx, 2, FIELD, "Status");
+    assert_eq!(
+        conditions(cx),
+        [
+            "Sender domain | is | example.com",
+            "Status | unread",
+            "Sender domain | is | other.example",
+        ]
+    );
+    let domain = |domain: &str| Condition::Domain {
+        is: true,
+        domain: domain.into(),
+    };
+    pick(cx, 2, MATCH, "read");
+    // As search text it says the same.
+    press_on(cx, "RadioButton", SEARCH);
+    assert_eq!(
+        searched(cx).0,
+        "{(from:example.com is:read) from:other.example}"
+    );
+    press_on(cx, "RadioButton", FORM);
+    press_on(cx, "Button", SAVE);
+    redraw(cx);
+    let when = When::Any(vec![
+        vec![domain("example.com"), Condition::Unread { is: false }],
+        vec![domain("other.example")],
+    ]);
+    assert_eq!(kept(), [(Tint::Red, true, when)]);
+
+    // It opens as it was left. A group goes with its last condition, and the frame with it.
+    edit(&nimbra, cx, 0);
+    assert_eq!(groups(cx), [2, 1]);
+    press_on(cx, "Button", "Remove condition 3");
+    assert!(groups(cx).is_empty());
+    press_on(cx, "Button", "Remove condition 2");
+    press_on(cx, "Button", SAVE);
+    let when = When::All(vec![domain("example.com")]);
+    assert_eq!(kept(), [(Tint::Red, true, when)]);
+}
+
 #[test]
 fn search_text_that_does_not_read_cannot_be_saved() {
     use super::color_rule_sheet::Start;
@@ -2087,6 +2177,7 @@ fn every_field_is_named_and_reached_by_tab() {
         stop("ComboBox", MATCH),
         stop("Button", "Remove condition 3"),
         stop("Button", "Add condition"),
+        stop("Button", "Add another group"),
         stop("RadioButton", "red"),
         stop("Button", "Cancel"),
         stop("Button", SAVE),
@@ -2418,6 +2509,14 @@ fn rules_are_listed_in_order_in_words() {
             Tint::Teal,
             When::All(vec![name(true, "Cooking"), name(false, "Breaking")]),
         ),
+        (
+            Tint::Pink,
+            When::Any(vec![
+                vec![domain(true, "acme.com"), subject(true, "invoice")],
+                vec![name(true, "Cooking")],
+                vec![label(true), Condition::Unread { is: true }],
+            ]),
+        ),
     ];
     let _rules = Rules::new(&rules);
     let mut scx = settings_page(&nimbra, cx);
@@ -2430,12 +2529,14 @@ fn rules_are_listed_in_order_in_words() {
         "from:linear.app is:unread",
         "Is unread and is read",
         "Sender name contains “Cooking” and sender name does not contain “Breaking”",
+        "Sender domain is acme.com and subject contains “invoice”, or sender name contains \
+         “Cooking”, or label is Long gone and is unread",
     ];
     assert_eq!(listed_words(scx), words);
     for (n, (row, _)) in listed(scx).iter().enumerate() {
         // Its place is how a move is heard, as a Space's card.
         assert_eq!(row.position_in_set(), Some(n as u64 + 1));
-        assert_eq!(row.size_of_set(), Some(6));
+        assert_eq!(row.size_of_set(), Some(7));
         assert_eq!(row.description(), Some(&*in_words(rules[n].0)));
         assert_eq!(
             on_rule(scx, n, "Switch", words[n]).toggled(),
@@ -2823,6 +2924,7 @@ fn new_rule_opens_the_full_editor_in_this_window() {
     for next in [
         stop("Button", "Remove condition 1"),
         stop("Button", "Add condition"),
+        stop("Button", "Add another group"),
         stop("RadioButton", "red"),
         stop("Button", "Cancel"),
         stop("RadioButton", FORM),

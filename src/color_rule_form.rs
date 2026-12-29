@@ -21,6 +21,8 @@ const MODE_H: f32 = 22.;
 const MODE_TEXT: f32 = 12.5;
 const MODE_GAP: f32 = 2.;
 const MODE_PAD: f32 = 2.;
+/// The room around a group's conditions, inside its frame.
+const GROUP_PAD: f32 = 10.;
 
 impl Field {
     /// In the order they are offered.
@@ -67,6 +69,26 @@ fn columns(cx: &App) -> (f32, f32) {
     let how = Field::ALL.map(|field| [true, false].map(|is| field.how(is)));
     let wide = |words: &[SharedString]| list_field_width(words, cx).max(LIST_W);
     (wide(&Field::ALL.map(Field::name)), wide(how.as_flattened()))
+}
+
+/// "or" between two groups, a line on each side of it, here and on a filter's page. `below`:
+/// the id of the one under it.
+pub(in crate::app) fn or_line(t: &Theme, below: usize) -> AnyElement {
+    let line = || div().flex_1().h(dp(1.)).bg(t.border);
+    div()
+        .w_full()
+        .flex()
+        .items_center()
+        .gap(dp(10.))
+        .child(line())
+        .child(
+            meta(t!("color-rules-or"), t.text2)
+                .id(("rule-sheet-or", below))
+                .role(gpui::Role::Label)
+                .aria_label(t!("color-rules-or")),
+        )
+        .child(line())
+        .into_any_element()
 }
 
 impl Nimbra {
@@ -233,7 +255,8 @@ impl Nimbra {
             .into_any_element()
     }
 
-    /// The conditions, and the button for one more.
+    /// The conditions by group, a button for one more in each, and one for another group. One
+    /// group alone has no frame.
     fn rule_conditions_view(
         &self,
         t: &Theme,
@@ -242,43 +265,85 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let columns = columns(cx);
-        let lines: Vec<_> = full
-            .lines
-            .iter()
-            .enumerate()
-            .map(|(n, line)| self.rule_line_view(t, sheet, full, (n + 1, line), columns, cx))
-            .collect();
-        let words = t!("color-rules-add-condition");
+        let groups = full.groups();
+        let several = groups.len() > 1;
+        // The conditions are numbered through all the groups.
+        let mut n = 0;
+        let mut parts = Vec::new();
+        for (at, (group, lines)) in groups.into_iter().enumerate() {
+            if at > 0 {
+                parts.push(or_line(t, group));
+            }
+            let lines = lines.iter().map(|line| {
+                n += 1;
+                self.rule_line_view(t, sheet, full, (n, line), columns, cx)
+            });
+            let lines: Vec<_> = lines.collect();
+            let place = div()
+                .id(("rule-sheet-group", group))
+                .w_full()
+                .flex()
+                .flex_col()
+                .items_start()
+                .gap(dp(8.))
+                .when(several, |d| {
+                    d.role(gpui::Role::Group)
+                        .aria_label(t!("color-rules-group-a11y", n = at + 1))
+                        .p(dp(GROUP_PAD))
+                        .rounded(dp(10.))
+                        .border_1()
+                        .border_color(t.border)
+                })
+                .child(
+                    meta(t!("color-rules-all"), t.text3)
+                        .id(("rule-sheet-all", group))
+                        .role(gpui::Role::Label)
+                        .aria_label(t!("color-rules-all")),
+                )
+                .children(lines)
+                .child(self.rule_add_button(t, sheet, Stop::AddCondition(group), cx));
+            parts.push(place.into_any_element());
+        }
+        let another =
+            (!full.lines.is_empty()).then(|| self.rule_add_button(t, sheet, Stop::AddGroup, cx));
+        div()
+            .flex()
+            .flex_col()
+            .gap(dp(8.))
+            .children(parts)
+            .children(another)
+            .into_any_element()
+    }
+
+    /// Add condition or Add another group (`stop`), as wide as the conditions above it,
+    /// whatever its words are in each language.
+    fn rule_add_button(
+        &self,
+        t: &Theme,
+        sheet: &RuleSheet,
+        stop: Stop,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let words = match stop {
+            Stop::AddGroup => t!("color-rules-add-group"),
+            _ => t!("color-rules-add-condition"),
+        };
         let add = button(t, ButtonKind::Secondary, &words, None)
             // Its glyph, the last child, goes first.
             .flex_row_reverse()
             .flex_1()
             .justify_center()
             .child(icon("plus", 14., t.text))
-            .id("rule-sheet-add-condition")
+            .id(stop.id())
             .a11y_button(words)
-            .map(|d| self.rule_sheet_keys(d, Stop::AddCondition, cx))
-            .stop(sheet.stops.get(Stop::AddCondition.id(), cx).round(9.), t)
+            .map(|d| self.rule_sheet_keys(d, stop, cx))
+            .stop(sheet.stops.get(stop.id(), cx).round(9.), t)
             .press_soft()
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.rule_sheet_add_condition(window, cx);
+            .on_click(cx.listener(move |this, _, window, cx| match stop {
+                Stop::AddCondition(group) => this.rule_sheet_add_condition(group, window, cx),
+                _ => this.rule_sheet_add_group(window, cx),
             }));
-        // As wide as the conditions above it, whatever its words are in each language.
-        let add = div().w_full().flex().child(add);
-        div()
-            .flex()
-            .flex_col()
-            .items_start()
-            .gap(dp(8.))
-            .child(
-                meta(t!("color-rules-all"), t.text3)
-                    .id("rule-sheet-all")
-                    .role(gpui::Role::Label)
-                    .aria_label(t!("color-rules-all")),
-            )
-            .children(lines)
-            .child(add)
-            .into_any_element()
+        div().w_full().flex().child(add).into_any_element()
     }
 
     /// The condition `line`, the `n`th: its two lists, its value and the button that removes

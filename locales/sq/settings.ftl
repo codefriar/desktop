@@ -1028,6 +1028,9 @@ settings-filter-subject = Subjekti
 settings-filter-words = Ka fjalët
 settings-filter-without = Nuk ka
 settings-filter-attachment = Ka bashkëngjitje
+# The button that removes a group of the fields above, where there are several. { $n } is its
+# number, from 1.
+settings-filter-remove-group = Hiq grupin { $n }
 settings-filter-from-placeholder = Emër, adresë ose domen
 settings-filter-any = Çdo
 settings-filter-words-placeholder = Fjalë ose terma kërkimi, si dorëzim OR dërguar

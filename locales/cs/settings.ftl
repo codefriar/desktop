@@ -1137,6 +1137,9 @@ settings-filter-subject = Předmět
 settings-filter-words = Obsahuje slova
 settings-filter-without = Neobsahuje
 settings-filter-attachment = Má přílohu
+# The button that removes a group of the fields above, where there are several. { $n } is its
+# number, from 1.
+settings-filter-remove-group = Odebrat skupinu { $n }
 settings-filter-from-placeholder = Jméno, adresa nebo doména
 settings-filter-any = Cokoli
 settings-filter-words-placeholder = Slova nebo hledané výrazy, např. doručení OR odesláno

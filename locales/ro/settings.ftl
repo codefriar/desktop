@@ -1044,6 +1044,9 @@ settings-filter-subject = Subiect
 settings-filter-words = Conține cuvintele
 settings-filter-without = Nu conține
 settings-filter-attachment = Are atașament
+# The button that removes a group of the fields above, where there are several. { $n } is its
+# number, from 1.
+settings-filter-remove-group = Elimină grupul { $n }
 settings-filter-from-placeholder = Nume, adresă sau domeniu
 settings-filter-any = Oricare
 settings-filter-words-placeholder = Cuvinte sau termeni de căutare, de ex. livrare OR expediat

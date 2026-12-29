@@ -1073,6 +1073,9 @@ settings-filter-subject = Subject
 settings-filter-words = Has the words
 settings-filter-without = Doesn't have
 settings-filter-attachment = Has an attachment
+# The button that removes a group of the fields above, where there are several. { $n } is its
+# number, from 1.
+settings-filter-remove-group = Remove group { $n }
 # Placeholders of the filter's fields.
 settings-filter-from-placeholder = Name, address or domain
 settings-filter-any = Any

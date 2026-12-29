@@ -96,12 +96,34 @@ pub enum Condition {
     Unread { is: bool },
 }
 
-/// When a rule applies: all its conditions hold, or a search finds the conversation.
+/// When a rule applies: all its conditions hold, all those of any one of its groups do, or a
+/// search finds the conversation.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum When {
     All(Vec<Condition>),
+    /// More than one group: one alone is kept as `All`, which older versions read too.
+    Any(Vec<Vec<Condition>>),
     Search(String),
+}
+
+impl When {
+    /// The conditions of a form, by group.
+    pub fn of_groups(mut groups: Vec<Vec<Condition>>) -> When {
+        match groups.len() {
+            0 | 1 => When::All(groups.pop().unwrap_or_default()),
+            _ => When::Any(groups),
+        }
+    }
+
+    /// Its groups of conditions; `None` for a search.
+    pub fn groups(&self) -> Option<&[Vec<Condition>]> {
+        match self {
+            When::All(conditions) => Some(std::slice::from_ref(conditions)),
+            When::Any(groups) => Some(groups),
+            When::Search(_) => None,
+        }
+    }
 }
 
 /// A rule with more to it than this version knows is not read: without it, the rule could
@@ -407,19 +429,18 @@ fn same_condition(a: &Condition, b: &Condition) -> bool {
     }
 }
 
-/// Whether two rules would match the same mail: the same conditions in any order, or the
-/// same search, exactly but for the spaces around it.
+/// Whether each of `a` is in `b` and each of `b` in `a`, in any order.
+fn same_set<T>(a: &[T], b: &[T], same: impl Fn(&T, &T) -> bool) -> bool {
+    a.iter().all(|a| b.iter().any(|b| same(a, b))) && b.iter().all(|b| a.iter().any(|a| same(a, b)))
+}
+
+/// Whether two rules would match the same mail: the same groups of the same conditions, both
+/// in any order, or the same search, exactly but for the spaces around it.
 fn same_match(a: &When, b: &When) -> bool {
-    match (a, b) {
-        (When::All(a), When::All(b)) => {
-            let within = |a: &[Condition], b: &[Condition]| {
-                a.iter().all(|a| b.iter().any(|b| same_condition(a, b)))
-            };
-            within(a, b) && within(b, a)
-        }
-        (When::Search(a), When::Search(b)) => a.trim() == b.trim(),
-        _ => false,
+    if let (Some(a), Some(b)) = (a.groups(), b.groups()) {
+        return same_set(a, b, |a, b| same_set(a, b, same_condition));
     }
+    matches!((a, b), (When::Search(a), When::Search(b)) if a.trim() == b.trim())
 }
 
 /// A new rule id: 16 hex characters.
@@ -549,9 +570,27 @@ pub fn read_search(text: &str, words: &DateWords) -> Option<(Query, Caveats)> {
     Some((query, caveats))
 }
 
-/// The conditions of a form as the search that says the same. Only from the form's own
-/// words, so a sender, a domain and a name all read as `from:`.
-pub fn as_search(conditions: &[Condition]) -> String {
+/// The conditions of a form, by group, as the search that says the same: several groups in
+/// braces, which find any of them (`{(from:dana is:unread) subject:tax}`). Only from the
+/// form's own words, so a sender, a domain and a name all read as `from:`.
+pub fn as_search(groups: &[Vec<Condition>]) -> String {
+    let groups: Vec<_> = groups.iter().filter(|group| !group.is_empty()).collect();
+    if let [one] = groups[..] {
+        return group_as_search(one);
+    }
+    let each = groups.iter().map(|group| match group.len() {
+        1 => group_as_search(group),
+        _ => format!("({})", group_as_search(group)),
+    });
+    let each = each.collect::<Vec<_>>().join(" ");
+    if each.is_empty() {
+        each
+    } else {
+        format!("{{{each}}}")
+    }
+}
+
+fn group_as_search(conditions: &[Condition]) -> String {
     let one = |not: bool, what: What| {
         Query {
             groups: vec![Group(vec![Term { not, what }])],
@@ -603,8 +642,9 @@ fn without(query: &Query, unknown: impl Fn(&What) -> bool) -> Option<Query> {
 
 /// A rule's way of matching, read once.
 enum Test {
-    /// Cleaned, the domains as they are compared (`plain_domain`).
-    All(Vec<Condition>),
+    /// The groups, any of which matches when all its conditions hold. Cleaned, the domains as
+    /// they are compared (`plain_domain`).
+    Any(Vec<Vec<Condition>>),
     Search {
         query: Query,
         /// It names a sender, which a conversation without a trusted one cannot be judged by.
@@ -623,7 +663,7 @@ impl Test {
     /// the form never keeps: "domain is not" nothing would be true of all mail.
     fn new(when: &When, words: &DateWords) -> Option<Test> {
         match when {
-            When::All(conditions) => {
+            When::All(_) | When::Any(_) => {
                 let ready = |c: &Condition| {
                     Some(match c.clone().clean().filter(Condition::can_match)? {
                         Condition::Sender { is, address } => Condition::Sender {
@@ -637,8 +677,13 @@ impl Test {
                         other => other,
                     })
                 };
-                let conditions: Vec<_> = conditions.iter().map(ready).collect::<Option<_>>()?;
-                (!conditions.is_empty()).then_some(Test::All(conditions))
+                // A group that can match nothing leaves the others as they are.
+                let groups = when.groups()?.iter().filter_map(|conditions| {
+                    let ready: Vec<_> = conditions.iter().map(ready).collect::<Option<_>>()?;
+                    (!ready.is_empty()).then_some(ready)
+                });
+                let groups: Vec<_> = groups.collect();
+                (!groups.is_empty()).then_some(Test::Any(groups))
             }
             When::Search(text) => {
                 let (query, _) = read_search(text, words)?;
@@ -656,8 +701,9 @@ impl Test {
 
     fn uses_labels(&self) -> bool {
         match self {
-            Test::All(conditions) => conditions
+            Test::Any(groups) => groups
                 .iter()
+                .flatten()
                 .any(|c| matches!(c, Condition::Label { .. })),
             Test::Search { query, .. } => query.terms().any(|t| matches!(t.what, What::In(_))),
         }
@@ -671,11 +717,10 @@ impl Test {
         about: &About,
     ) -> bool {
         match self {
-            Test::All(conditions) => {
+            Test::Any(groups) => {
                 let person = sender.as_ref().map(|(person, _)| person);
-                conditions
-                    .iter()
-                    .all(|c| holds(c, row, person, about) == Some(true))
+                let holds = |c: &Condition| holds(c, row, person, about) == Some(true);
+                groups.iter().any(|conditions| conditions.iter().all(holds))
             }
             Test::Search {
                 query,
@@ -958,7 +1003,10 @@ mod tests {
         assert_eq!(name("  ").clean(), None);
         assert!(same_condition(&name("cooking"), &name("Cooking")));
         assert!(!same_condition(&name("cooking"), &subject("cooking")));
-        assert_eq!(as_search(&[name("News Cooking")]), "from:\"News Cooking\"");
+        assert_eq!(
+            as_search(&[vec![name("News Cooking")]]),
+            "from:\"News Cooking\""
+        );
         let kept = json!({"field": "name", "is": true, "value": "Cooking"});
         assert_eq!(serde_json::to_value(name("Cooking")).unwrap(), kept);
         assert_eq!(
@@ -1637,7 +1685,7 @@ mod tests {
             assert_eq!(takes(&unread(false)), !is_unread);
             for is in [true, false] {
                 // The search written from the form says the same, and it is kept whole.
-                let search = as_search(&[Condition::Unread { is }]);
+                let search = as_search(&[vec![Condition::Unread { is }]]);
                 assert_eq!(search, if is { "is:unread" } else { "is:read" });
                 assert_eq!(takes(&When::Search(search)), takes(&unread(is)));
             }
@@ -1844,24 +1892,88 @@ mod tests {
     }
 
     #[test]
+    fn any_group_whose_conditions_all_hold_is_enough() {
+        let own = own(&["me@example.com"]);
+        let about = about(&own, &none);
+        let words = DateWords::default();
+        let (a, b, c) = (
+            domain("acme.com"),
+            subject("tax"),
+            sender("dana@example.com"),
+        );
+        let when = When::of_groups(vec![vec![a.clone(), b.clone()], vec![c.clone()]]);
+        let takes = |when: &When, from: &str, about_what: &str| {
+            Ready::would_match(when, &words, &row(&[from], about_what), &about)
+        };
+        assert!(takes(&when, "x@acme.com", "Tax 2025"));
+        assert!(!takes(&when, "x@acme.com", "Lunch"));
+        assert!(!takes(&when, "x@other.example", "Tax 2025"));
+        assert!(takes(&when, "dana@example.com", "Lunch"));
+        // As a search, it finds the same.
+        let search = as_search(when.groups().unwrap());
+        assert_eq!(
+            search,
+            "{(from:acme.com subject:tax) from:dana@example.com}"
+        );
+        let search = When::Search(search);
+        assert!(takes(&search, "x@acme.com", "Tax 2025"));
+        assert!(!takes(&search, "x@acme.com", "Lunch"));
+        assert!(takes(&search, "dana@example.com", "Lunch"));
+
+        // In a file by hand: a group of nothing, or that can match nothing, takes no mail and
+        // leaves the others as they are.
+        for dead in [
+            vec![],
+            vec![not(domain(" "))],
+            vec![b.clone(), sender("dana")],
+        ] {
+            let when = When::Any(vec![dead.clone(), vec![c.clone()]]);
+            assert!(takes(&when, "dana@example.com", "Lunch"), "{dead:?}");
+            assert!(!takes(&when, "x@acme.com", "Tax"), "{dead:?}");
+            assert!(Test::new(&When::Any(vec![dead]), &words).is_none());
+        }
+
+        // The same groups in any order are one rule; one alone is as it always was.
+        let turned = When::Any(vec![vec![c.clone()], vec![b.clone(), a.clone()]]);
+        assert!(same_match(&when, &turned));
+        assert!(!same_match(
+            &when,
+            &When::All(vec![a.clone(), b, c.clone()])
+        ));
+        assert!(same_match(
+            &When::Any(vec![vec![a.clone()]]),
+            &When::All(vec![a.clone()])
+        ));
+        assert_eq!(When::of_groups(vec![vec![a.clone()]]), When::All(vec![a]));
+
+        let kept = json!({"any": [
+            [{"field": "domain", "is": true, "value": "acme.com"},
+             {"field": "subject", "is": true, "value": "tax"}],
+            [{"field": "sender", "is": true, "value": "dana@example.com"}],
+        ]});
+        assert_eq!(serde_json::to_value(&when).unwrap(), kept);
+        assert_eq!(serde_json::from_value::<When>(kept).unwrap(), when);
+    }
+
+    #[test]
     fn a_form_reads_as_search_text() {
         assert_eq!(
-            as_search(&[
+            as_search(&[vec![
                 domain("acme.com"),
                 not_subject("weekly digest"),
                 has_files()
-            ]),
+            ]]),
             "from:acme.com -subject:\"weekly digest\" has:attachment"
         );
         assert_eq!(
-            as_search(&[
+            as_search(&[vec![
                 sender("dana@example.com"),
                 Condition::Label {
                     is: false,
                     name: "Bills".into()
                 },
                 not(has_files()),
-            ]),
+            ]]),
             "from:dana@example.com -in:\"Bills\" -has:attachment"
         );
     }

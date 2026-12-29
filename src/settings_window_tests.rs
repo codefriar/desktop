@@ -3393,6 +3393,62 @@ fn a_filter_is_deleted_once_its_question_is_answered() {
     assert_eq!(left(cx), (false, "f2".into()));
 }
 
+/// Add another group: typed in, saved in braces, shown with "or", and opened as it was left.
+#[test]
+fn a_filter_can_have_several_groups_any_of_which_is_enough() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let account = nimbra.read_with(cx, |n, _| n.settings.accounts[0].id.clone());
+    let store = nimbra.read_with(cx, |n, _| n.store_of(&account)).unwrap();
+    let settings = open_settings(&nimbra, cx);
+    settings
+        .update(cx, |s, _, cx| s.show(Tab::Filters, None, cx))
+        .unwrap();
+    cx.run_until_parked();
+    press(settings, cx, "new-filter", "space");
+    let typed = |cx: &mut VisualTestContext, text: &str| {
+        cx.cx.simulate_input(settings.into(), text);
+        cx.run_until_parked();
+    };
+    let groups = |cx: &mut VisualTestContext| {
+        settings
+            .read_with(cx, |s, _| s.filters.groups())
+            .expect("the Settings window is open")
+    };
+    let first = groups(cx);
+    assert_eq!(first.len(), 1);
+    // Its first field has the keys, as the next ones' do once they are added.
+    press(settings, cx, "filter-add-group", "space");
+    typed(cx, "dana@example.com");
+    press(settings, cx, "filter-add-group", "space");
+    typed(cx, "raj@example.com");
+    let three = groups(cx);
+    assert_eq!(three.len(), 3);
+    press(settings, cx, ("filter-attachment", three[2]), "space");
+    // The first, left blank, goes; one more left blank is no part of the search.
+    press(settings, cx, ("filter-remove-group", three[0]), "space");
+    assert_eq!(groups(cx), three[1..]);
+    press(settings, cx, "filter-add-group", "space");
+    press(settings, cx, "filter-star", "space");
+    press(settings, cx, "save-filter", "space");
+    let saved = || nimbra_core::filters::list(&store).pop().map(|f| f.query);
+    cx.run_until_parked();
+    let search = "{(from:dana@example.com) (from:raj@example.com has:attachment)}";
+    assert_eq!(saved().as_deref(), Some(search));
+
+    cx.run_until_parked();
+    press(settings, cx, ("edit-filter", 1usize), "space");
+    let two = groups(cx);
+    assert_eq!(two.len(), 2);
+    press(settings, cx, ("filter-remove-group", two[0]), "space");
+    press(settings, cx, "save-filter", "space");
+    cx.run_until_parked();
+    assert_eq!(
+        saved().as_deref(),
+        Some("from:raj@example.com has:attachment")
+    );
+}
+
 #[test]
 fn a_list_stays_on_the_screen() {
     let screen = (-100., 900.);

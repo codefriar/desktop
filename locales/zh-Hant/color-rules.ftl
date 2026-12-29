@@ -95,6 +95,12 @@ color-rules-not-a-domain = 請輸入一個網域，例如 example.com。
 # The button on a condition, for a screen reader and as its tooltip. { $n } is its number.
 color-rules-remove = 移除條件 { $n }
 color-rules-add-condition = 加入條件
+# Conditions can be in several groups, here and in Settings › Filters: mail has to match every
+# condition of any one group. The button for one more group, the word between two of them, and
+# a group's name for a screen reader. { $n } is its number, from 1.
+color-rules-add-group = 加入另一組
+color-rules-or = 或
+color-rules-group-a11y = 第 { $n } 組
 # Over the field for search text, and its name.
 color-rules-same-syntax = 與搜尋的語法相同
 # Under that field.
@@ -198,6 +204,8 @@ color-rules-words-read =
 # Several conditions, which mail has to meet all of: { $rest } is all but the last, joined by
 # the separator below ("a, b and c").
 color-rules-words-list = { $rest }，且{ $last }
+# Several groups, any of which is enough: { $rest } is all but the last ("a and b, or c").
+color-rules-words-either = { $rest }，或{ $last }
 # What joins all but the last: a comma and a space in English, "、" in Japanese, "，" in Chinese.
 # Quoted, to keep its space.
 color-rules-words-separator = ，

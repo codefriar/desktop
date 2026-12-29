@@ -1029,6 +1029,9 @@ settings-filter-subject = Tárgy
 settings-filter-words = Tartalmazza a szavakat
 settings-filter-without = Nem tartalmazza
 settings-filter-attachment = Van melléklete
+# The button that removes a group of the fields above, where there are several. { $n } is its
+# number, from 1.
+settings-filter-remove-group = { $n }. csoport eltávolítása
 settings-filter-from-placeholder = Név, cím vagy domain
 settings-filter-any = Bármi
 settings-filter-words-placeholder = Szavak vagy keresési kifejezések, pl. szállítás OR feladva

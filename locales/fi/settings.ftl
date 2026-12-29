@@ -1041,6 +1041,9 @@ settings-filter-subject = Aihe
 settings-filter-words = Sisältää sanat
 settings-filter-without = Ei sisällä
 settings-filter-attachment = Sisältää liitteen
+# The button that removes a group of the fields above, where there are several. { $n } is its
+# number, from 1.
+settings-filter-remove-group = Poista ryhmä { $n }
 settings-filter-from-placeholder = Nimi, osoite tai verkkotunnus
 settings-filter-any = Mikä tahansa
 settings-filter-words-placeholder = Sanoja tai hakuehtoja, esim. toimitus OR lähetetty

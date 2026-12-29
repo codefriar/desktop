@@ -1013,6 +1013,9 @@ settings-filter-subject = Konu
 settings-filter-words = Şu sözcükleri içeren
 settings-filter-without = İçermeyen
 settings-filter-attachment = Eki olan
+# The button that removes a group of the fields above, where there are several. { $n } is its
+# number, from 1.
+settings-filter-remove-group = { $n }. grubu kaldır
 settings-filter-from-placeholder = Ad, adres veya alan adı
 settings-filter-any = Herhangi
 settings-filter-words-placeholder = Sözcükler veya arama terimleri, örn. teslimat OR gönderildi

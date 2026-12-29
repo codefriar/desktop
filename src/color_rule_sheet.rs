@@ -16,6 +16,7 @@ use crate::color_rules::{
     Caveats, Condition, Ready, Rule, Tint, When, as_search, newest_sender, read_search,
 };
 use crate::color_rules_kept;
+pub(super) use form::or_line;
 use form::rule_preview;
 use gpui::ScrollHandle;
 use std::cell::{Cell, RefCell};
@@ -111,7 +112,9 @@ enum Stop {
     /// What it was given: words, or a label.
     Value(usize),
     Remove(usize),
-    AddCondition,
+    /// One more condition in the group with this id (`Line::group`).
+    AddCondition(usize),
+    AddGroup,
     /// The search text.
     Search,
     Cancel,
@@ -132,7 +135,8 @@ impl Stop {
             Stop::Match(id) => ("rule-sheet-match", id).into(),
             Stop::Value(id) => ("rule-sheet-value", id).into(),
             Stop::Remove(id) => ("rule-sheet-remove", id).into(),
-            Stop::AddCondition => "rule-sheet-add-condition".into(),
+            Stop::AddCondition(group) => ("rule-sheet-add-condition", group).into(),
+            Stop::AddGroup => "rule-sheet-add-group".into(),
             Stop::Search => "rule-sheet-search".into(),
             Stop::Cancel => "rule-sheet-cancel".into(),
             Stop::Close => "rule-sheet-close".into(),
@@ -165,6 +169,9 @@ impl Field {
 struct Line {
     /// Its own as long as the sheet is open, whichever are removed.
     id: usize,
+    /// The id of the group it is in: mail has to match every condition of one group. A group
+    /// is there as long as it has conditions, which are beside each other in `Full::lines`.
+    group: usize,
     field: Field,
     /// `is`, `contains`, `has` or unread; false for the opposite.
     is: bool,
@@ -278,6 +285,16 @@ impl Full {
         self.lines.iter_mut().find(|line| line.id == id)
     }
 
+    /// The groups in order: each one's id and its conditions. With no condition at all, one
+    /// group to add the first to.
+    fn groups(&self) -> Vec<(usize, &[Line])> {
+        if self.lines.is_empty() {
+            return vec![(0, &[])];
+        }
+        let groups = self.lines.chunk_by(|a, b| a.group == b.group);
+        groups.map(|lines| (lines[0].group, lines)).collect()
+    }
+
     /// What the rule matches as set up; `None` while a condition is blank or could never
     /// match, or the search text does not read.
     fn when(&self, cx: &App) -> Option<When> {
@@ -285,10 +302,13 @@ impl Full {
             self.caveats.as_ref()?;
             return Some(When::Search(self.search.read(cx).text().trim().to_string()));
         }
-        let conditions = self.lines.iter().map(|line| line.condition(cx));
-        let conditions = conditions.collect::<Option<Vec<_>>>()?;
-        (!conditions.is_empty() && conditions.iter().all(Condition::can_match))
-            .then_some(When::All(conditions))
+        let groups = self.groups().into_iter().map(|(_, lines)| {
+            let conditions = lines.iter().map(|line| line.condition(cx));
+            let conditions = conditions.collect::<Option<Vec<_>>>()?;
+            (!conditions.is_empty() && conditions.iter().all(Condition::can_match))
+                .then_some(conditions)
+        });
+        groups.collect::<Option<_>>().map(When::of_groups)
     }
 
     /// The place its value is typed or chosen in, on the condition `line`.
@@ -305,7 +325,7 @@ impl Full {
         match self.lines.first() {
             _ if self.by_search => Stop::Search,
             Some(line) => Self::first_of(line),
-            None => Stop::AddCondition,
+            None => Stop::AddCondition(0),
         }
     }
 
@@ -316,14 +336,19 @@ impl Full {
             order.push(Stop::Search);
             return order;
         }
-        for line in &self.lines {
-            order.extend([Stop::Field(line.id), Stop::Match(line.id)]);
-            if line.field.has_value() {
-                order.push(Stop::Value(line.id));
+        for (group, lines) in self.groups() {
+            for line in lines {
+                order.extend([Stop::Field(line.id), Stop::Match(line.id)]);
+                if line.field.has_value() {
+                    order.push(Stop::Value(line.id));
+                }
+                order.push(Stop::Remove(line.id));
             }
-            order.push(Stop::Remove(line.id));
+            order.push(Stop::AddCondition(group));
         }
-        order.push(Stop::AddCondition);
+        if !self.lines.is_empty() {
+            order.push(Stop::AddGroup);
+        }
         order
     }
 }
@@ -597,9 +622,10 @@ impl Nimbra {
                 let rule = color_rules_kept::read(|kept| {
                     kept.rules.iter().find(|rule| rule.id == id).cloned()
                 })??;
-                let full = match &rule.when {
-                    When::All(conditions) => self.rule_form(conditions.clone(), None, cx),
-                    When::Search(text) => self.rule_form(Vec::new(), Some(text.clone()), cx),
+                let full = match rule.when.clone() {
+                    When::All(conditions) => self.rule_form(vec![conditions], None, cx),
+                    When::Any(groups) => self.rule_form(groups, None, cx),
+                    When::Search(text) => self.rule_form(Vec::new(), Some(text), cx),
                 };
                 (nothing, Some(rule), Some(full))
             }
@@ -705,23 +731,25 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// The full form on these conditions (a blank one for none), or on search text.
+    /// The full form on these groups of conditions (a blank one for none), or on search text.
     fn rule_form(
         &self,
-        conditions: Vec<Condition>,
+        groups: Vec<Vec<Condition>>,
         search: Option<String>,
         cx: &mut Context<Self>,
     ) -> Full {
         let t = self.theme();
-        let conditions = if conditions.is_empty() {
-            vec![blank(Field::Domain)]
-        } else {
-            conditions
-        };
+        let groups = groups.into_iter().enumerate();
+        let mut conditions: Vec<_> = groups
+            .flat_map(|(group, conditions)| conditions.into_iter().map(move |c| (group, c)))
+            .collect();
+        if conditions.is_empty() {
+            conditions.push((0, blank(Field::Domain)));
+        }
         let lines: Vec<_> = conditions
             .into_iter()
             .enumerate()
-            .map(|(id, condition)| self.rule_line(id, condition, cx))
+            .map(|(id, (group, condition))| self.rule_line(id, group, condition, cx))
             .collect();
         let by_search = search.is_some();
         let search = cx.new(|cx| {
@@ -753,8 +781,14 @@ impl Nimbra {
         }
     }
 
-    /// A condition of the full form, with the id `id`.
-    fn rule_line(&self, id: usize, condition: Condition, cx: &mut Context<Self>) -> Line {
+    /// A condition of the full form, with the id `id`, in the group `group`.
+    fn rule_line(
+        &self,
+        id: usize,
+        group: usize,
+        condition: Condition,
+        cx: &mut Context<Self>,
+    ) -> Line {
         let (field, is, value) = match condition {
             Condition::Domain { is, domain } => (Field::Domain, is, domain),
             Condition::Sender { is, address } => (Field::Sender, is, address),
@@ -771,6 +805,7 @@ impl Nimbra {
         let text = self.rule_words(field, typed, cx);
         Line {
             id,
+            group,
             field,
             is,
             _events: rule_input_events(&text, cx),
@@ -816,7 +851,7 @@ impl Nimbra {
             return;
         };
         let tint = sheet.tint(same_rule(sheet.when(cx).as_ref()).as_ref());
-        let full = self.rule_form(Vec::from_iter(sheet.chosen(cx)), None, cx);
+        let full = self.rule_form(vec![Vec::from_iter(sheet.chosen(cx))], None, cx);
         let first = full.first();
         if let Some(sheet) = &mut self.rule_sheet {
             sheet.tint = Some(tint);
@@ -848,8 +883,11 @@ impl Nimbra {
         if by_search {
             let now = full.search.read(cx).text();
             if now.trim().is_empty() || now == full.written {
-                let form = full.lines.iter().filter_map(|line| line.condition(cx));
-                let text = as_search(&form.collect::<Vec<_>>());
+                let groups = full.groups().into_iter().map(|(_, lines)| {
+                    let conditions = lines.iter().filter_map(|line| line.condition(cx));
+                    conditions.collect()
+                });
+                let text = as_search(&groups.collect::<Vec<_>>());
                 full.written = text.clone();
                 full.search
                     .update(cx, |input, cx| input.set(text, usize::MAX, cx));
@@ -858,28 +896,43 @@ impl Nimbra {
         self.rule_match_changed(cx);
     }
 
-    /// Add condition: a blank one, the keys on its first list.
-    fn rule_sheet_add_condition(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Add condition: a blank one at the end of `group`, the keys on its first list.
+    fn rule_sheet_add_condition(
+        &mut self,
+        group: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(full) = self.full_mut() else {
             return;
         };
         let id = full.next;
         full.next += 1;
+        let last = full.lines.iter().rposition(|line| line.group == group);
         // Mail has one sender: with a condition there already, the subject is the likely next.
-        let field = if full.lines.is_empty() {
-            Field::Domain
-        } else {
-            Field::Subject
+        let (field, at) = match last {
+            Some(last) => (Field::Subject, last + 1),
+            None => (Field::Domain, full.lines.len()),
         };
-        let line = self.rule_line(id, blank(field), cx);
+        let line = self.rule_line(id, group, blank(field), cx);
         if let Some(full) = self.full_mut() {
-            full.lines.push(line);
+            full.lines.insert(at, line);
         }
         self.rule_match_changed(cx);
         self.rule_sheet_focus(Stop::Field(id), window, cx);
     }
 
-    /// Removes the condition `id`. The keys go to the one in its place, or the last.
+    /// Add another group: one with a blank condition, the keys on it.
+    fn rule_sheet_add_group(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(full) = self.full_mut() else {
+            return;
+        };
+        let last = full.lines.iter().map(|line| line.group).max();
+        self.rule_sheet_add_condition(last.map_or(0, |last| last + 1), window, cx);
+    }
+
+    /// Removes the condition `id`, and with a group's last one the group. The keys go to the
+    /// one in its place, or the last.
     fn rule_sheet_remove(&mut self, id: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(full) = self.full_mut() else {
             return;
@@ -889,7 +942,7 @@ impl Nimbra {
         };
         full.lines.remove(at);
         let next = full.lines.get(at).or(full.lines.last());
-        let to = next.map_or(Stop::AddCondition, |line| Stop::Field(line.id));
+        let to = next.map_or(Stop::AddCondition(0), |line| Stop::Field(line.id));
         self.rule_match_changed(cx);
         self.rule_sheet_focus(to, window, cx);
     }

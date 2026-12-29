@@ -147,16 +147,26 @@ fn place(rules: &ColorRules, id: &str) -> Option<usize> {
     rules.rules.iter().position(|rule| rule.id == id)
 }
 
-/// What a rule matches, in words: its conditions as a sentence, or its search text.
+/// What a rule matches, in words: its conditions as a sentence ("a and b, or c"), or its
+/// search text.
 fn in_words(when: &When) -> SharedString {
-    let conditions = match when {
-        When::Search(text) => return text.clone().into(),
-        When::All(conditions) => conditions,
-    };
+    if let When::Search(text) = when {
+        return text.clone().into();
+    }
+    let groups = when.groups().unwrap_or_default().iter().enumerate();
+    let mut groups = groups.map(|(n, conditions)| group_words(conditions, n == 0));
+    let first = groups.next().unwrap_or_default();
+    groups.fold(first, |rest, last| {
+        t!("color-rules-words-either", rest = rest, last = last)
+    })
+}
+
+/// The conditions of one group in words. `first`: the sentence starts with them.
+fn group_words(conditions: &[Condition], first: bool) -> SharedString {
     let mut words: Vec<_> = conditions
         .iter()
         .enumerate()
-        .map(|(n, condition)| condition_words(condition, n == 0))
+        .map(|(n, condition)| condition_words(condition, first && n == 0))
         .collect();
     let last = words.pop().unwrap_or_default();
     if words.is_empty() {
