@@ -145,6 +145,8 @@ impl Stop {
 enum Field {
     Domain,
     Sender,
+    /// The name the sender goes by.
+    Name,
     Subject,
     Label,
     Attachment,
@@ -186,6 +188,10 @@ impl Line {
             Field::Sender => Condition::Sender {
                 is,
                 address: typed(),
+            },
+            Field::Name => Condition::Name {
+                has: is,
+                text: typed(),
             },
             Field::Subject => Condition::Subject {
                 has: is,
@@ -752,6 +758,7 @@ impl Nimbra {
         let (field, is, value) = match condition {
             Condition::Domain { is, domain } => (Field::Domain, is, domain),
             Condition::Sender { is, address } => (Field::Sender, is, address),
+            Condition::Name { has, text } => (Field::Name, has, text),
             Condition::Subject { has, text } => (Field::Subject, has, text),
             Condition::Label { is, name } => (Field::Label, is, name),
             Condition::Attachment { has } => (Field::Attachment, has, String::new()),
@@ -778,6 +785,7 @@ impl Nimbra {
         let hint = match field {
             Field::Domain => || t!("color-rules-domain-hint"),
             Field::Sender => || t!("color-rules-sender-hint"),
+            Field::Name => || t!("color-rules-name-hint"),
             _ => || t!("color-rules-subject"),
         };
         cx.new(|cx| {
@@ -1537,6 +1545,10 @@ fn blank(field: Field) -> Condition {
         Field::Sender => Condition::Sender {
             is,
             address: String::new(),
+        },
+        Field::Name => Condition::Name {
+            has: is,
+            text: String::new(),
         },
         Field::Subject => Condition::Subject {
             has: is,

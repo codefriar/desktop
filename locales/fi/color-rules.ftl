@@ -56,12 +56,13 @@ color-rules-all = Kaikkien näiden on täytyttävä
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = Ehto { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# six below it, the second "is" or "is not" and so on.
+# seven below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = Mitä tarkistetaan
 color-rules-match-a11y = Miten sen on vastattava
 # What a condition looks at. The domain is what is after the @ in the sender's address.
 color-rules-field-domain = Lähettäjän verkkotunnus
 color-rules-field-sender = Lähettäjä
+color-rules-field-name = Lähettäjän nimi
 color-rules-field-subject = Aihe
 color-rules-field-label = Tunniste
 color-rules-field-attachment = Liite
@@ -83,6 +84,7 @@ color-rules-read = luettu
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = nimi@example.com
+color-rules-name-hint = Nimi tai sen osa
 # In the list of labels before one is picked, and when there are none to pick.
 color-rules-choose-label = Valitse tunniste
 color-rules-no-labels = Ei vielä tunnisteita
@@ -152,6 +154,16 @@ color-rules-words-sender-not =
     { $place ->
         [first] Lähettäjä ei ole { $address }
        *[later] lähettäjä ei ole { $address }
+    }
+color-rules-words-name =
+    { $place ->
+        [first] Lähettäjän nimi sisältää ”{ $text }”
+       *[later] lähettäjän nimi sisältää ”{ $text }”
+    }
+color-rules-words-name-not =
+    { $place ->
+        [first] Lähettäjän nimi ei sisällä ”{ $text }”
+       *[later] lähettäjän nimi ei sisällä ”{ $text }”
     }
 # { $text } is what was typed to look for in the subject.
 color-rules-words-subject =

@@ -56,12 +56,13 @@ color-rules-all = Должны выполняться все условия
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = Условие { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# six below it, the second "is" or "is not" and so on.
+# seven below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = Что проверять
 color-rules-match-a11y = Как должно совпадать
 # What a condition looks at. The domain is what is after the @ in the sender's address.
 color-rules-field-domain = Домен отправителя
 color-rules-field-sender = Отправитель
+color-rules-field-name = Имя отправителя
 color-rules-field-subject = Тема
 color-rules-field-label = Ярлык
 color-rules-field-attachment = Вложение
@@ -83,6 +84,7 @@ color-rules-read = прочитано
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = name@example.com
+color-rules-name-hint = Имя целиком или его часть
 # In the list of labels before one is picked, and when there are none to pick.
 color-rules-choose-label = Выберите ярлык
 color-rules-no-labels = Ярлыков пока нет
@@ -152,6 +154,16 @@ color-rules-words-sender-not =
     { $place ->
         [first] Отправитель не совпадает с { $address }
        *[later] отправитель не совпадает с { $address }
+    }
+color-rules-words-name =
+    { $place ->
+        [first] Имя отправителя содержит «{ $text }»
+       *[later] имя отправителя содержит «{ $text }»
+    }
+color-rules-words-name-not =
+    { $place ->
+        [first] Имя отправителя не содержит «{ $text }»
+       *[later] имя отправителя не содержит «{ $text }»
     }
 # { $text } is what was typed to look for in the subject.
 color-rules-words-subject =

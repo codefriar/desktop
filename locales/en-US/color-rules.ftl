@@ -56,12 +56,13 @@ color-rules-all = Match all of these
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = Condition { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# six below it, the second "is" or "is not" and so on.
+# seven below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = What to check
 color-rules-match-a11y = How it has to match
 # What a condition looks at. The domain is what is after the @ in the sender's address.
 color-rules-field-domain = Sender domain
 color-rules-field-sender = Sender
+color-rules-field-name = Sender name
 color-rules-field-subject = Subject
 color-rules-field-label = Label
 color-rules-field-attachment = Attachment
@@ -71,7 +72,7 @@ color-rules-field-status = Status
 # and what was typed or chosen: "Sender domain is example.com".
 color-rules-is = is
 color-rules-is-not = is not
-# Between "Subject" and words in it.
+# Between "Sender name" or "Subject" and words in it.
 color-rules-contains = contains
 color-rules-contains-not = does not contain
 # After "Attachment": the mail has one, or has none.
@@ -83,6 +84,8 @@ color-rules-read = read
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = name@example.com
+# In the empty field for words in the sender's name.
+color-rules-name-hint = All or part of a name
 # In the list of labels before one is picked, and when there are none to pick.
 color-rules-choose-label = Choose a label
 color-rules-no-labels = No labels yet
@@ -152,6 +155,17 @@ color-rules-words-sender-not =
     { $place ->
         [first] Sender is not { $address }
        *[later] sender is not { $address }
+    }
+# { $text } is what was typed to look for in the sender's name.
+color-rules-words-name =
+    { $place ->
+        [first] Sender name contains “{ $text }”
+       *[later] sender name contains “{ $text }”
+    }
+color-rules-words-name-not =
+    { $place ->
+        [first] Sender name does not contain “{ $text }”
+       *[later] sender name does not contain “{ $text }”
     }
 # { $text } is what was typed to look for in the subject.
 color-rules-words-subject =

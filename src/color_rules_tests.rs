@@ -1556,6 +1556,7 @@ fn conditions_are_added_and_removed_and_a_blank_one_cannot_be_saved() {
         [
             "Sender domain",
             "Sender",
+            "Sender name",
             "Subject",
             "Label",
             "Attachment",
@@ -1640,6 +1641,35 @@ fn conditions_are_added_and_removed_and_a_blank_one_cannot_be_saved() {
     }
     assert!(conditions(cx).is_empty() && !can_save(cx));
     assert_eq!(focused(cx), ("Button".into(), "Add condition".into()));
+}
+
+#[test]
+fn a_rule_by_name_colors_one_of_the_names_an_address_goes_by() {
+    let mut app = gpui::TestAppContext::single();
+    let named = |id: &str, name: &str, ago| {
+        let mut thread = thread_from(id, "donotreply@news.example.com", &["INBOX"], ago);
+        thread.sender = name.into();
+        thread
+    };
+    let one = Fake::new("one@example.com");
+    one.add(named("cooking", "Example News Cooking", 1));
+    one.add(named("breaking", "Example News Breaking", 2));
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[one]);
+    let _rules = Rules::new(&[]);
+    screen_reader_on(cx);
+    open_editor(&nimbra, cx, super::color_rule_sheet::Start::New);
+    pick(cx, 1, FIELD, "Sender name");
+    assert!(!can_save(cx), "blank");
+    type_value(cx, 1, "Sender name", "news cooking");
+    assert_eq!(conditions(cx), ["Sender name | contains | news cooking"]);
+    press_on(cx, "Button", SAVE);
+    redraw(cx);
+    let when = When::All(vec![Condition::Name {
+        has: true,
+        text: "news cooking".into(),
+    }]);
+    assert_eq!(kept(), [(Tint::Red, true, when)]);
+    assert_eq!(said(cx), [Some(Tint::Red), None]);
 }
 
 #[test]
@@ -2344,6 +2374,10 @@ fn rules_are_listed_in_order_in_words() {
         has,
         text: text.into(),
     };
+    let name = |has, text: &str| Condition::Name {
+        has,
+        text: text.into(),
+    };
     // No account has a label of this name.
     let label = |is| Condition::Label {
         is,
@@ -2380,6 +2414,10 @@ fn rules_are_listed_in_order_in_words() {
                 Condition::Unread { is: false },
             ]),
         ),
+        (
+            Tint::Teal,
+            When::All(vec![name(true, "Cooking"), name(false, "Breaking")]),
+        ),
     ];
     let _rules = Rules::new(&rules);
     let mut scx = settings_page(&nimbra, cx);
@@ -2391,12 +2429,13 @@ fn rules_are_listed_in_order_in_words() {
          subject does not contain “Re” and label is Long gone",
         "from:linear.app is:unread",
         "Is unread and is read",
+        "Sender name contains “Cooking” and sender name does not contain “Breaking”",
     ];
     assert_eq!(listed_words(scx), words);
     for (n, (row, _)) in listed(scx).iter().enumerate() {
         // Its place is how a move is heard, as a Space's card.
         assert_eq!(row.position_in_set(), Some(n as u64 + 1));
-        assert_eq!(row.size_of_set(), Some(5));
+        assert_eq!(row.size_of_set(), Some(6));
         assert_eq!(row.description(), Some(&*in_words(rules[n].0)));
         assert_eq!(
             on_rule(scx, n, "Switch", words[n]).toggled(),

@@ -56,12 +56,13 @@ color-rules-all = 符合以下所有條件
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = 條件 { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# six below it, the second "is" or "is not" and so on.
+# seven below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = 檢查項目
 color-rules-match-a11y = 比對方式
 # What a condition looks at. The domain is what is after the @ in the sender's address.
 color-rules-field-domain = 寄件人網域
 color-rules-field-sender = 寄件人
+color-rules-field-name = 寄件人名稱
 color-rules-field-subject = 主旨
 color-rules-field-label = 標籤
 color-rules-field-attachment = 附件
@@ -83,6 +84,7 @@ color-rules-read = 已讀
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = name@example.com
+color-rules-name-hint = 完整名稱或其中一部分
 # In the list of labels before one is picked, and when there are none to pick.
 color-rules-choose-label = 選擇標籤
 color-rules-no-labels = 還沒有標籤
@@ -148,6 +150,14 @@ color-rules-words-sender =
 color-rules-words-sender-not =
     { $place ->
        *[later] 寄件人不是 { $address }
+    }
+color-rules-words-name =
+    { $place ->
+       *[later] 寄件人名稱包含「{ $text }」
+    }
+color-rules-words-name-not =
+    { $place ->
+       *[later] 寄件人名稱不包含「{ $text }」
     }
 # { $text } is what was typed to look for in the subject.
 color-rules-words-subject =

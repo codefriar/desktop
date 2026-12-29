@@ -56,12 +56,13 @@ color-rules-all = Bunların tümüne uysun
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = Koşul { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# six below it, the second "is" or "is not" and so on.
+# seven below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = Neye bakılacağı
 color-rules-match-a11y = Nasıl eşleşeceği
 # What a condition looks at. The domain is what is after the @ in the sender's address.
 color-rules-field-domain = Gönderenin alan adı
 color-rules-field-sender = Gönderen
+color-rules-field-name = Gönderenin adı
 color-rules-field-subject = Konu
 color-rules-field-label = Etiket
 color-rules-field-attachment = Ek
@@ -83,6 +84,7 @@ color-rules-read = okunmuş
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = ad@example.com
+color-rules-name-hint = Bir ad veya adın bir bölümü
 # In the list of labels before one is picked, and when there are none to pick.
 color-rules-choose-label = Bir etiket seçin
 color-rules-no-labels = Henüz etiket yok
@@ -152,6 +154,16 @@ color-rules-words-sender-not =
     { $place ->
         [first] Gönderen { $address } değil
        *[later] gönderen { $address } değil
+    }
+color-rules-words-name =
+    { $place ->
+        [first] Gönderenin adı “{ $text }” içeriyor
+       *[later] gönderenin adı “{ $text }” içeriyor
+    }
+color-rules-words-name-not =
+    { $place ->
+        [first] Gönderenin adı “{ $text }” içermiyor
+       *[later] gönderenin adı “{ $text }” içermiyor
     }
 # { $text } is what was typed to look for in the subject.
 color-rules-words-subject =

@@ -56,12 +56,13 @@ color-rules-all = Να ισχύουν όλα αυτά
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = Συνθήκη { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# six below it, the second "is" or "is not" and so on.
+# seven below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = Τι ελέγχεται
 color-rules-match-a11y = Πώς πρέπει να ταιριάζει
 # What a condition looks at. The domain is what is after the @ in the sender's address.
 color-rules-field-domain = Τομέας αποστολέα
 color-rules-field-sender = Αποστολέας
+color-rules-field-name = Όνομα αποστολέα
 color-rules-field-subject = Θέμα
 color-rules-field-label = Ετικέτα
 color-rules-field-attachment = Συνημμένο
@@ -83,6 +84,7 @@ color-rules-read = αναγνωσμένο
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = onoma@example.com
+color-rules-name-hint = Ένα όνομα ή μέρος του
 # In the list of labels before one is picked, and when there are none to pick.
 color-rules-choose-label = Επιλέξτε ετικέτα
 color-rules-no-labels = Δεν υπάρχουν ακόμη ετικέτες
@@ -152,6 +154,16 @@ color-rules-words-sender-not =
     { $place ->
         [first] Ο αποστολέας δεν είναι { $address }
        *[later] ο αποστολέας δεν είναι { $address }
+    }
+color-rules-words-name =
+    { $place ->
+        [first] Το όνομα του αποστολέα περιέχει «{ $text }»
+       *[later] το όνομα του αποστολέα περιέχει «{ $text }»
+    }
+color-rules-words-name-not =
+    { $place ->
+        [first] Το όνομα του αποστολέα δεν περιέχει «{ $text }»
+       *[later] το όνομα του αποστολέα δεν περιέχει «{ $text }»
     }
 # { $text } is what was typed to look for in the subject.
 color-rules-words-subject =

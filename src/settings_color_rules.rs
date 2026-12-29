@@ -194,6 +194,14 @@ fn condition_words(condition: &Condition, first: bool) -> SharedString {
                 )
             }
         }
+        Condition::Name { has, text } => {
+            let text = text.clone();
+            if *has {
+                t!("color-rules-words-name", place = place, text = text)
+            } else {
+                t!("color-rules-words-name-not", place = place, text = text)
+            }
+        }
         Condition::Subject { has, text } => {
             let text = text.clone();
             if *has {

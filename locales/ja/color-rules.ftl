@@ -56,12 +56,13 @@ color-rules-all = 次のすべてに一致
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = 条件{ $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# six below it, the second "is" or "is not" and so on.
+# seven below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = 確認する項目
 color-rules-match-a11y = 一致のしかた
 # What a condition looks at. The domain is what is after the @ in the sender's address.
 color-rules-field-domain = 送信者のドメイン
 color-rules-field-sender = 送信者
+color-rules-field-name = 送信者名
 color-rules-field-subject = 件名
 color-rules-field-label = ラベル
 color-rules-field-attachment = 添付ファイル
@@ -83,6 +84,7 @@ color-rules-read = 既読
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = name@example.com
+color-rules-name-hint = 名前の全体または一部
 # In the list of labels before one is picked, and when there are none to pick.
 color-rules-choose-label = ラベルを選択
 color-rules-no-labels = ラベルはまだありません
@@ -148,6 +150,14 @@ color-rules-words-sender =
 color-rules-words-sender-not =
     { $place ->
        *[later] 送信者が { $address } ではない
+    }
+color-rules-words-name =
+    { $place ->
+       *[later] 送信者名に「{ $text }」を含む
+    }
+color-rules-words-name-not =
+    { $place ->
+       *[later] 送信者名に「{ $text }」を含まない
     }
 # { $text } is what was typed to look for in the subject.
 color-rules-words-subject =

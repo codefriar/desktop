@@ -56,12 +56,13 @@ color-rules-all = Alles davon muss zutreffen
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = Bedingung { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# six below it, the second "is" or "is not" and so on.
+# seven below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = Was geprüft wird
 color-rules-match-a11y = Wie es passen muss
 # What a condition looks at. The domain is what is after the @ in the sender's address.
 color-rules-field-domain = Absenderdomain
 color-rules-field-sender = Absender
+color-rules-field-name = Absendername
 color-rules-field-subject = Betreff
 color-rules-field-label = Label
 color-rules-field-attachment = Anhang
@@ -83,6 +84,7 @@ color-rules-read = gelesen
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = name@example.com
+color-rules-name-hint = Ganzer Name oder ein Teil davon
 # In the list of labels before one is picked, and when there are none to pick.
 color-rules-choose-label = Label auswählen
 color-rules-no-labels = Noch keine Labels
@@ -148,6 +150,14 @@ color-rules-words-sender =
 color-rules-words-sender-not =
     { $place ->
        *[later] Absender ist nicht { $address }
+    }
+color-rules-words-name =
+    { $place ->
+       *[later] Absendername enthält „{ $text }“
+    }
+color-rules-words-name-not =
+    { $place ->
+       *[later] Absendername enthält nicht „{ $text }“
     }
 # { $text } is what was typed to look for in the subject.
 color-rules-words-subject =

@@ -24,9 +24,10 @@ const MODE_PAD: f32 = 2.;
 
 impl Field {
     /// In the order they are offered.
-    pub(super) const ALL: [Field; 6] = [
+    pub(super) const ALL: [Field; 7] = [
         Field::Domain,
         Field::Sender,
+        Field::Name,
         Field::Subject,
         Field::Label,
         Field::Attachment,
@@ -37,6 +38,7 @@ impl Field {
         match self {
             Field::Domain => t!("color-rules-field-domain"),
             Field::Sender => t!("color-rules-field-sender"),
+            Field::Name => t!("color-rules-field-name"),
             Field::Subject => t!("color-rules-field-subject"),
             Field::Label => t!("color-rules-field-label"),
             Field::Attachment => t!("color-rules-field-attachment"),
@@ -47,8 +49,8 @@ impl Field {
     /// How a condition on it matches (`Line::is`), in words.
     pub(super) fn how(self, is: bool) -> SharedString {
         match (self, is) {
-            (Field::Subject, true) => t!("color-rules-contains"),
-            (Field::Subject, false) => t!("color-rules-contains-not"),
+            (Field::Name | Field::Subject, true) => t!("color-rules-contains"),
+            (Field::Name | Field::Subject, false) => t!("color-rules-contains-not"),
             (Field::Attachment, true) => t!("color-rules-has"),
             (Field::Attachment, false) => t!("color-rules-has-none"),
             (Field::Status, true) => t!("color-rules-unread"),

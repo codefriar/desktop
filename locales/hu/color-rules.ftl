@@ -56,12 +56,13 @@ color-rules-all = Mindegyiknek teljesülnie kell
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = { $n }. feltétel
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# six below it, the second "is" or "is not" and so on.
+# seven below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = Mit vizsgáljon
 color-rules-match-a11y = Hogyan egyezzen
 # What a condition looks at. The domain is what is after the @ in the sender's address.
 color-rules-field-domain = Feladó domainje
 color-rules-field-sender = Feladó
+color-rules-field-name = Feladó neve
 color-rules-field-subject = Tárgy
 color-rules-field-label = Címke
 color-rules-field-attachment = Melléklet
@@ -83,6 +84,7 @@ color-rules-read = olvasott
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = nev@example.com
+color-rules-name-hint = Egy név vagy annak része
 # In the list of labels before one is picked, and when there are none to pick.
 color-rules-choose-label = Válasszon címkét
 color-rules-no-labels = Még nincsenek címkék
@@ -152,6 +154,16 @@ color-rules-words-sender-not =
     { $place ->
         [first] A feladó nem { $address }
        *[later] a feladó nem { $address }
+    }
+color-rules-words-name =
+    { $place ->
+        [first] A feladó neve tartalmazza ezt: „{ $text }”
+       *[later] a feladó neve tartalmazza ezt: „{ $text }”
+    }
+color-rules-words-name-not =
+    { $place ->
+        [first] A feladó neve nem tartalmazza ezt: „{ $text }”
+       *[later] a feladó neve nem tartalmazza ezt: „{ $text }”
     }
 # { $text } is what was typed to look for in the subject.
 color-rules-words-subject =

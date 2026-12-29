@@ -69,6 +69,14 @@ pub enum Condition {
         #[serde(rename = "value")]
         domain: String,
     },
+    /// Words in the name the sender goes by, for mail that comes from one address under
+    /// several names.
+    Name {
+        #[serde(rename = "is")]
+        has: bool,
+        #[serde(rename = "value")]
+        text: String,
+    },
     Subject {
         #[serde(rename = "is")]
         has: bool,
@@ -182,6 +190,7 @@ impl Condition {
                 let domain = bare_domain(&domain);
                 (!domain.is_empty()).then_some(Condition::Domain { is, domain })
             }
+            Condition::Name { has, text } => kept(&text).map(|text| Condition::Name { has, text }),
             Condition::Subject { has, text } => {
                 kept(&text).map(|text| Condition::Subject { has, text })
             }
@@ -352,6 +361,12 @@ fn holds(condition: &Condition, row: &Row, sender: Option<&Person>, about: &Abou
         Condition::Domain { is, domain } => {
             Some(polarity(*is, domain_is(domain, &sender?.address)?))
         }
+        Condition::Name { has, text } => {
+            // The sender writes the name: an address in it is not to pass for theirs.
+            let name = Some(&sender?.name).filter(|name| !name.contains('@'))?;
+            let found = name.to_lowercase().contains(&text.to_lowercase());
+            Some(polarity(*has, found))
+        }
         Condition::Subject { has, text } => {
             let found = row.subject.to_lowercase().contains(&text.to_lowercase());
             Some(polarity(*has, found))
@@ -374,11 +389,12 @@ fn holds(condition: &Condition, row: &Row, sender: Option<&Person>, about: &Abou
     }
 }
 
-/// Whether two conditions say the same: words in a subject are looked for in any case, and an
-/// international domain has two forms.
+/// Whether two conditions say the same: words in a name or a subject are looked for in any
+/// case, and an international domain has two forms.
 fn same_condition(a: &Condition, b: &Condition) -> bool {
     match (a, b) {
-        (Condition::Subject { has, text }, Condition::Subject { has: h, text: t }) => {
+        (Condition::Name { has, text }, Condition::Name { has: h, text: t })
+        | (Condition::Subject { has, text }, Condition::Subject { has: h, text: t }) => {
             has == h && text.to_lowercase() == t.to_lowercase()
         }
         (Condition::Sender { is, address }, Condition::Sender { is: i, address: a }) => {
@@ -534,7 +550,7 @@ pub fn read_search(text: &str, words: &DateWords) -> Option<(Query, Caveats)> {
 }
 
 /// The conditions of a form as the search that says the same. Only from the form's own
-/// words, so a sender and a domain both read as `from:`.
+/// words, so a sender, a domain and a name all read as `from:`.
 pub fn as_search(conditions: &[Condition]) -> String {
     let one = |not: bool, what: What| {
         Query {
@@ -547,6 +563,7 @@ pub fn as_search(conditions: &[Condition]) -> String {
         .map(|condition| match condition {
             Condition::Sender { is, address } => one(!is, What::From(address.clone())),
             Condition::Domain { is, domain } => one(!is, What::From(domain.clone())),
+            Condition::Name { has, text } => one(!has, What::From(text.clone())),
             Condition::Subject { has, text } => one(!has, What::Subject(text.clone())),
             Condition::Label { is, name } => {
                 let not = if *is { "" } else { "-" };
@@ -831,6 +848,7 @@ mod tests {
         match condition {
             Condition::Sender { address, .. } => Condition::Sender { is: false, address },
             Condition::Domain { domain, .. } => Condition::Domain { is: false, domain },
+            Condition::Name { text, .. } => Condition::Name { has: false, text },
             Condition::Subject { text, .. } => Condition::Subject { has: false, text },
             Condition::Label { name, .. } => Condition::Label { is: false, name },
             Condition::Attachment { .. } => Condition::Attachment { has: false },
@@ -900,6 +918,52 @@ mod tests {
         assert_eq!(
             holds(&domain("acme.com"), &r, Some(&who), &about),
             Some(false)
+        );
+    }
+
+    #[test]
+    fn a_name_tells_apart_mail_from_one_address() {
+        let own = own(&["me@example.com"]);
+        let about = about(&own, &none);
+        let name = |text: &str| Condition::Name {
+            has: true,
+            text: text.into(),
+        };
+        let named = |name: &str| {
+            let mut r = row(&["donotreply@news.example"], "");
+            r.cast.senders[0].name = name.into();
+            r
+        };
+        let holds = |c: &Condition, r: &Row| {
+            let sender = newest_sender(r, &about).map(|(person, _)| person);
+            holds(c, r, sender.as_ref(), &about)
+        };
+        let cooking = named("Example News Cooking");
+        assert_eq!(holds(&name("news cooking"), &cooking), Some(true));
+        assert_eq!(holds(&name("Breaking"), &cooking), Some(false));
+        assert_eq!(holds(&not(name("Breaking")), &cooking), Some(true));
+        // The address is not the name.
+        assert_eq!(holds(&name("donotreply"), &cooking), Some(false));
+        // An address for a name is no name to go by, "does not contain" too.
+        let posing = named("cooking@news.example");
+        assert_eq!(holds(&name("cooking"), &posing), None);
+        assert_eq!(holds(&not(name("Breaking")), &posing), None);
+        // Nor is a forged sender's.
+        let mut forged = named("Example News Cooking");
+        forged.sender_address = "donotreply@news.example".into();
+        forged.authenticity = Authenticity::Fail;
+        assert_eq!(holds(&name("cooking"), &forged), None);
+
+        assert_eq!(name("  Cooking ").clean(), Some(name("Cooking")));
+        assert_eq!(name("  ").clean(), None);
+        assert!(same_condition(&name("cooking"), &name("Cooking")));
+        assert!(!same_condition(&name("cooking"), &subject("cooking")));
+        assert_eq!(as_search(&[name("News Cooking")]), "from:\"News Cooking\"");
+        let kept = json!({"field": "name", "is": true, "value": "Cooking"});
+        assert_eq!(serde_json::to_value(name("Cooking")).unwrap(), kept);
+        assert_eq!(
+            serde_json::from_value::<Condition>(kept).unwrap(),
+            name("Cooking")
         );
     }
 

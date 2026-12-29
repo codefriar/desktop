@@ -56,12 +56,13 @@ color-rules-all = Oppfyller alle disse
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = Vilkår { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# six below it, the second "is" or "is not" and so on.
+# seven below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = Hva som skal sjekkes
 color-rules-match-a11y = Hvordan det skal stemme
 # What a condition looks at. The domain is what is after the @ in the sender's address.
 color-rules-field-domain = Avsenderens domene
 color-rules-field-sender = Avsender
+color-rules-field-name = Avsenderens navn
 color-rules-field-subject = Emne
 color-rules-field-label = Etikett
 color-rules-field-attachment = Vedlegg
@@ -83,6 +84,7 @@ color-rules-read = lest
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = navn@example.com
+color-rules-name-hint = Et navn eller en del av det
 # In the list of labels before one is picked, and when there are none to pick.
 color-rules-choose-label = Velg en etikett
 color-rules-no-labels = Ingen etiketter ennå
@@ -152,6 +154,16 @@ color-rules-words-sender-not =
     { $place ->
         [first] Avsenderen er ikke { $address }
        *[later] avsenderen er ikke { $address }
+    }
+color-rules-words-name =
+    { $place ->
+        [first] Avsenderens navn inneholder «{ $text }»
+       *[later] avsenderens navn inneholder «{ $text }»
+    }
+color-rules-words-name-not =
+    { $place ->
+        [first] Avsenderens navn inneholder ikke «{ $text }»
+       *[later] avsenderens navn inneholder ikke «{ $text }»
     }
 # { $text } is what was typed to look for in the subject.
 color-rules-words-subject =

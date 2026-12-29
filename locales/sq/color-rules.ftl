@@ -56,12 +56,13 @@ color-rules-all = Të plotësohen të gjitha këto
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = Kushti { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# six below it, the second "is" or "is not" and so on.
+# seven below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = Çfarë të kontrollohet
 color-rules-match-a11y = Si duhet të përputhet
 # What a condition looks at. The domain is what is after the @ in the sender's address.
 color-rules-field-domain = Domeni i dërguesit
 color-rules-field-sender = Dërguesi
+color-rules-field-name = Emri i dërguesit
 color-rules-field-subject = Subjekti
 color-rules-field-label = Etiketa
 color-rules-field-attachment = Bashkëngjitje
@@ -83,6 +84,7 @@ color-rules-read = e lexuar
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = emri@example.com
+color-rules-name-hint = Një emër ose një pjesë e tij
 # In the list of labels before one is picked, and when there are none to pick.
 color-rules-choose-label = Zgjidhni një etiketë
 color-rules-no-labels = Ende pa etiketa
@@ -152,6 +154,16 @@ color-rules-words-sender-not =
     { $place ->
         [first] Dërguesi nuk është { $address }
        *[later] dërguesi nuk është { $address }
+    }
+color-rules-words-name =
+    { $place ->
+        [first] Emri i dërguesit përmban “{ $text }”
+       *[later] emri i dërguesit përmban “{ $text }”
+    }
+color-rules-words-name-not =
+    { $place ->
+        [first] Emri i dërguesit nuk përmban “{ $text }”
+       *[later] emri i dërguesit nuk përmban “{ $text }”
     }
 # { $text } is what was typed to look for in the subject.
 color-rules-words-subject =

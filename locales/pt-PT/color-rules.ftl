@@ -56,12 +56,13 @@ color-rules-all = Cumprir todas estas condições
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = Condição { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# six below it, the second "is" or "is not" and so on.
+# seven below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = O que verificar
 color-rules-match-a11y = Como deve corresponder
 # What a condition looks at. The domain is what is after the @ in the sender's address.
 color-rules-field-domain = Domínio do remetente
 color-rules-field-sender = Remetente
+color-rules-field-name = Nome do remetente
 color-rules-field-subject = Assunto
 color-rules-field-label = Etiqueta
 color-rules-field-attachment = Anexo
@@ -83,6 +84,7 @@ color-rules-read = lida
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = nome@example.com
+color-rules-name-hint = Um nome ou parte dele
 # In the list of labels before one is picked, and when there are none to pick.
 color-rules-choose-label = Escolha uma etiqueta
 color-rules-no-labels = Ainda não há etiquetas
@@ -152,6 +154,16 @@ color-rules-words-sender-not =
     { $place ->
         [first] O remetente não é { $address }
        *[later] o remetente não é { $address }
+    }
+color-rules-words-name =
+    { $place ->
+        [first] O nome do remetente contém “{ $text }”
+       *[later] o nome do remetente contém “{ $text }”
+    }
+color-rules-words-name-not =
+    { $place ->
+        [first] O nome do remetente não contém “{ $text }”
+       *[later] o nome do remetente não contém “{ $text }”
     }
 # { $text } is what was typed to look for in the subject.
 color-rules-words-subject =

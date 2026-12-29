@@ -56,12 +56,13 @@ color-rules-all = Musí platit všechny podmínky
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = Podmínka { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# six below it, the second "is" or "is not" and so on.
+# seven below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = Co se kontroluje
 color-rules-match-a11y = Jak se to má shodovat
 # What a condition looks at. The domain is what is after the @ in the sender's address.
 color-rules-field-domain = Doména odesílatele
 color-rules-field-sender = Odesílatel
+color-rules-field-name = Jméno odesílatele
 color-rules-field-subject = Předmět
 color-rules-field-label = Štítek
 color-rules-field-attachment = Příloha
@@ -83,6 +84,7 @@ color-rules-read = přečtené
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = jmeno@example.com
+color-rules-name-hint = Celé jméno nebo jeho část
 # In the list of labels before one is picked, and when there are none to pick.
 color-rules-choose-label = Vyber štítek
 color-rules-no-labels = Zatím žádné štítky
@@ -152,6 +154,16 @@ color-rules-words-sender-not =
     { $place ->
         [first] Odesílatel není { $address }
        *[later] odesílatel není { $address }
+    }
+color-rules-words-name =
+    { $place ->
+        [first] Jméno odesílatele obsahuje „{ $text }“
+       *[later] jméno odesílatele obsahuje „{ $text }“
+    }
+color-rules-words-name-not =
+    { $place ->
+        [first] Jméno odesílatele neobsahuje „{ $text }“
+       *[later] jméno odesílatele neobsahuje „{ $text }“
     }
 # { $text } is what was typed to look for in the subject.
 color-rules-words-subject =

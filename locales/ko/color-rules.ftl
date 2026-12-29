@@ -56,12 +56,13 @@ color-rules-all = 다음 조건에 모두 일치
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = 조건 { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# six below it, the second "is" or "is not" and so on.
+# seven below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = 확인할 항목
 color-rules-match-a11y = 일치 방식
 # What a condition looks at. The domain is what is after the @ in the sender's address.
 color-rules-field-domain = 발신자 도메인
 color-rules-field-sender = 발신자
+color-rules-field-name = 발신자 이름
 color-rules-field-subject = 제목
 color-rules-field-label = 라벨
 color-rules-field-attachment = 첨부 파일
@@ -83,6 +84,7 @@ color-rules-read = 읽음
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = name@example.com
+color-rules-name-hint = 이름 전체 또는 일부
 # In the list of labels before one is picked, and when there are none to pick.
 color-rules-choose-label = 라벨 선택
 color-rules-no-labels = 아직 라벨 없음
@@ -148,6 +150,14 @@ color-rules-words-sender =
 color-rules-words-sender-not =
     { $place ->
        *[later] 발신자가 { $address }이(가) 아님
+    }
+color-rules-words-name =
+    { $place ->
+       *[later] 발신자 이름에 “{ $text }” 포함
+    }
+color-rules-words-name-not =
+    { $place ->
+       *[later] 발신자 이름에 “{ $text }” 포함되지 않음
     }
 # { $text } is what was typed to look for in the subject.
 color-rules-words-subject =

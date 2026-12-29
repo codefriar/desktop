@@ -56,12 +56,13 @@ color-rules-all = Îndeplinește toate aceste condiții
 # One condition with its controls, for a screen reader. { $n } is its number, from 1.
 color-rules-condition-a11y = Condiția { $n }
 # The names of a condition's first two lists, for a screen reader. The first picks one of the
-# six below it, the second "is" or "is not" and so on.
+# seven below it, the second "is" or "is not" and so on.
 color-rules-field-a11y = Ce se verifică
 color-rules-match-a11y = Cum trebuie să se potrivească
 # What a condition looks at. The domain is what is after the @ in the sender's address.
 color-rules-field-domain = Domeniul expeditorului
 color-rules-field-sender = Expeditor
+color-rules-field-name = Numele expeditorului
 color-rules-field-subject = Subiect
 color-rules-field-label = Etichetă
 color-rules-field-attachment = Atașament
@@ -83,6 +84,7 @@ color-rules-read = citit
 # Examples, in the empty fields for a domain and an address. Keep them as valid ones.
 color-rules-domain-hint = example.com
 color-rules-sender-hint = nume@example.com
+color-rules-name-hint = Un nume sau o parte din el
 # In the list of labels before one is picked, and when there are none to pick.
 color-rules-choose-label = Alegeți o etichetă
 color-rules-no-labels = Încă nu există etichete
@@ -152,6 +154,16 @@ color-rules-words-sender-not =
     { $place ->
         [first] Expeditorul nu este { $address }
        *[later] expeditorul nu este { $address }
+    }
+color-rules-words-name =
+    { $place ->
+        [first] Numele expeditorului conține „{ $text }”
+       *[later] numele expeditorului conține „{ $text }”
+    }
+color-rules-words-name-not =
+    { $place ->
+        [first] Numele expeditorului nu conține „{ $text }”
+       *[later] numele expeditorului nu conține „{ $text }”
     }
 # { $text } is what was typed to look for in the subject.
 color-rules-words-subject =
